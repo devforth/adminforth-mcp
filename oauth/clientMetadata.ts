@@ -121,7 +121,7 @@ export async function fetchClientMetadata(clientId: string): Promise<McpOAuthCli
   if (!parsed.success) {
     throw new OAuthError(
       'invalid_client',
-      'Client metadata document must have client_id, client_name, redirect_uris and token_endpoint_auth_method "none"',
+      'Client metadata document must have client_id, client_name, redirect_uris and support token endpoint auth method "none"',
     );
   }
   const document = parsed.data;
