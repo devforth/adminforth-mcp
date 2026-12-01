@@ -1,7 +1,9 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import https from 'node:https';
+import { Readable } from 'node:stream';
 import { McpAuthSecretStore } from '../dist/authSecretStore.js';
 import { AuthSecretRepository } from '../dist/repositories/authSecret.js';
 import { McpOAuth } from '../dist/oauth/authorizationServer.js';
@@ -26,14 +28,34 @@ const CLIENT_ID = 'https://client.example/oauth/metadata.json';
 const REDIRECT_URI = 'http://127.0.0.1:51234/callback';
 const CODE_VERIFIER = 'verifier-verifier-verifier-verifier-verifier';
 const CODE_CHALLENGE = createHash('sha256').update(CODE_VERIFIER).digest('base64url');
+const AUTHORIZE_QUERY = {
+  response_type: 'code',
+  client_id: CLIENT_ID,
+  redirect_uri: 'http://127.0.0.1:5555/callback',
+  code_challenge: CODE_CHALLENGE,
+  code_challenge_method: 'S256',
+};
+const CLIENT_DOCUMENT = {
+  client_id: CLIENT_ID,
+  client_name: 'Claude Code',
+  redirect_uris: ['http://127.0.0.1/callback'],
+  token_endpoint_auth_method: 'none',
+};
+
+const httpsGet = https.get;
+mock.method(https, 'get', (url, options, callback) => {
+  if (url !== CLIENT_ID) return httpsGet(url, options, callback);
+  const request = new EventEmitter();
+  const response = Object.assign(Readable.from([Buffer.from(JSON.stringify(CLIENT_DOCUMENT))]), { statusCode: 200 });
+  response.on('end', () => request.emit('close'));
+  process.nextTick(callback, response);
+  return request;
+});
 
 function matches(record, filter) {
   if (filter.operator === 'and') return filter.subFilters.every((subFilter) => matches(record, subFilter));
   return (record[filter.field] ?? null) === filter.value;
 }
-
-const DEV_CLIENT = { clientId: 'local-test', clientName: 'Local test', redirectUris: ['http://127.0.0.1/callback'] };
-const CLAUDE_CLIENT = { clientId: CLIENT_ID, clientName: 'Claude Code', redirectUris: ['http://127.0.0.1/callback'] };
 
 function setup({ readOnly = false } = {}) {
   const records = [];
@@ -84,7 +106,7 @@ function setup({ readOnly = false } = {}) {
     },
   };
   const store = new McpAuthSecretStore(adminforth, new AuthSecretRepository(adminforth, options));
-  const oauth = new McpOAuth(adminforth, store, createMcpUrls('https://admin.example', '/admin'), [DEV_CLIENT, CLAUDE_CLIENT], createServerReadOnly(readOnly));
+  const oauth = new McpOAuth(adminforth, store, createMcpUrls('https://admin.example', '/admin'), createServerReadOnly(readOnly));
   const adminUser = { pk: 'user-1', username: 'owner@example.com', dbUser: userRecord };
   const signedRequest = adminforth.auth.issueJWT({
     clientId: CLIENT_ID,
@@ -212,43 +234,26 @@ test('matches loopback redirect URIs on any port and others exactly', () => {
   assert.equal(matches('https://app.example:8443/callback', 'https://app.example/callback'), false);
 });
 
-test('authorizes a configured client without fetching its metadata document', async () => {
+test('sends the browser to the consent page with the signed authorization request', async () => {
   const { oauth, adminUser, jwtSecrets } = setup();
-  const authorizeQuery = {
-    response_type: 'code',
-    client_id: 'local-test',
-    redirect_uri: 'http://127.0.0.1:5555/callback',
-    code_challenge: CODE_CHALLENGE,
-    code_challenge_method: 'S256',
-    state: 'xyz',
-  };
-
-  const consentPageUrl = new URL(await oauth.authorize(authorizeQuery));
+  const consentPageUrl = new URL(await oauth.authorize(AUTHORIZE_QUERY));
   assert.equal(consentPageUrl.origin + consentPageUrl.pathname, 'https://admin.example/admin/mcp-authorize');
-  const request = jwtSecrets.get(consentPageUrl.searchParams.get('request'));
-  assert.equal(request.redirectUri, 'http://127.0.0.1:5555/callback');
-  assert.deepEqual(await oauth.describeAuthorization(consentPageUrl.searchParams.get('request'), adminUser), {
-    clientName: 'Local test',
-    clientHost: null,
+  const signedRequest = consentPageUrl.searchParams.get('request');
+  assert.equal(jwtSecrets.get(signedRequest).redirectUri, 'http://127.0.0.1:5555/callback');
+  assert.deepEqual(await oauth.describeAuthorization(signedRequest, adminUser), {
+    clientName: 'Claude Code',
+    clientHost: 'client.example',
     redirectHost: '127.0.0.1:5555',
     loopbackRedirect: true,
     serverReadOnly: false,
   });
-
-  await assert.rejects(
-    oauth.authorize({ ...authorizeQuery, client_id: 'http://localhost/client.json' }),
-    { code: 'invalid_client' },
-  );
 });
 
 test('checks redirect_uri against the client metadata on the consent page, before allowing or denying', async () => {
   const { oauth, adminUser } = setup();
   const consentPageUrl = new URL(await oauth.authorize({
-    response_type: 'code',
-    client_id: 'local-test',
+    ...AUTHORIZE_QUERY,
     redirect_uri: 'https://attacker.example/callback',
-    code_challenge: CODE_CHALLENGE,
-    code_challenge_method: 'S256',
   }));
   const signedRequest = consentPageUrl.searchParams.get('request');
 
@@ -274,14 +279,6 @@ test('does not tell the caller why a client metadata document could not be fetch
   });
 });
 
-const AUTHORIZE_QUERY = {
-  response_type: 'code',
-  client_id: 'local-test',
-  redirect_uri: 'http://127.0.0.1:5555/callback',
-  code_challenge: CODE_CHALLENGE,
-  code_challenge_method: 'S256',
-};
-
 test('rejects malformed authorization requests before looking up the client', async () => {
   const { oauth } = setup();
   const rejected = {
@@ -293,7 +290,7 @@ test('rejects malformed authorization requests before looking up the client', as
     'javascript redirect': [{ redirect_uri: 'javascript:alert(1)' }, 'invalid_request'],
     'unparsable redirect': [{ redirect_uri: 'not a url' }, 'invalid_request'],
     'foreign resource': [{ resource: 'https://other.example/mcp' }, 'invalid_target'],
-    'parameter repeated as an array': [{ client_id: ['local-test', 'local-test'] }, 'invalid_request'],
+    'parameter repeated as an array': [{ client_id: [CLIENT_ID, CLIENT_ID] }, 'invalid_request'],
   };
   for (const [name, [overrides, code]] of Object.entries(rejected)) {
     await assert.rejects(oauth.authorize({ ...AUTHORIZE_QUERY, ...overrides }), { code }, name);
@@ -313,6 +310,8 @@ test('accepts only canonical https URLs without credentials as client_id documen
     'https://client.example/client.json#fragment',
     'https://CLIENT.example/client.json',
     'ftp://client.example/client.json',
+    'http://localhost/client.json',
+    'local-test',
   ]) {
     await assert.rejects(oauth.authorize({ ...AUTHORIZE_QUERY, client_id: clientId }), {
       code: 'invalid_client',
@@ -454,7 +453,7 @@ test('rejects a made-up refresh token without revoking the grant whose id it nam
 async function connectUser({ oauth, users }, userId) {
   users[userId] = { id: userId, email: `${userId}@example.com` };
   const adminUser = { pk: userId, username: users[userId].email, dbUser: users[userId] };
-  const consentPageUrl = new URL(await oauth.authorize({ ...AUTHORIZE_QUERY, client_id: CLIENT_ID, redirect_uri: REDIRECT_URI }));
+  const consentPageUrl = new URL(await oauth.authorize({ ...AUTHORIZE_QUERY, redirect_uri: REDIRECT_URI }));
   const code = await approve(oauth, consentPageUrl.searchParams.get('request'), adminUser);
   return oauth.exchangeToken({
     grant_type: 'authorization_code',

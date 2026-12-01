@@ -1,7 +1,6 @@
-import { logger, type IAdminForth } from 'adminforth';
+import type { IAdminForth } from 'adminforth';
 import type { McpAuthSecretStore } from '../authSecretStore.js';
 import type { ServerReadOnly } from '../serverReadOnly.js';
-import type { McpExternalPluginOptions } from '../types.js';
 import { CONSENT_PAGE_PATH, type McpUrls } from '../urls.js';
 import { McpOAuth } from './authorizationServer.js';
 import { isLoopbackUrl } from './redirectUris.js';
@@ -10,7 +9,6 @@ export function setupOAuth(
   adminforth: IAdminForth,
   authSecretStore: McpAuthSecretStore,
   urls: McpUrls,
-  options: McpExternalPluginOptions,
   consentPageFile: string,
   serverReadOnly: ServerReadOnly,
 ): McpOAuth {
@@ -32,15 +30,5 @@ export function setupOAuth(
     },
   });
 
-  const isProduction = process.env.NODE_ENV === 'production';
-  if (isProduction && options.devOAuthClients?.length) {
-    logger.warn('AdminForthMcpPlugin: devOAuthClients are ignored because NODE_ENV is "production"');
-  }
-  return new McpOAuth(
-    adminforth,
-    authSecretStore,
-    urls,
-    isProduction ? [] : options.devOAuthClients,
-    serverReadOnly,
-  );
+  return new McpOAuth(adminforth, authSecretStore, urls, serverReadOnly);
 }

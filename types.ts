@@ -55,12 +55,6 @@ export interface McpExternalPluginOptions extends McpCommonPluginOptions {
    * be the origin MCP clients connect to.
    */
   adminPanelOrigin: string;
-  /**
-   * MCP clients resolved from this list instead of fetching their Client ID Metadata Document, so OAuth can be
-   * tried locally without a public https URL. Ignored when NODE_ENV is "production": there every client_id is
-   * fetched as a document with SSRF checks. Unlisted client_ids are fetched in development too.
-   */
-  devOAuthClients?: McpOAuthClient[];
 }
 
 export interface McpInternalOnlyPluginOptions extends McpCommonPluginOptions {

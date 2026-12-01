@@ -205,7 +205,6 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
         adminforth,
         authSecretStore,
         urls,
-        options,
         this.componentPath('McpAuthorize.vue'),
         this.serverReadOnly,
       ),
@@ -359,7 +358,6 @@ export type {
   McpAuthSecretResourceOptions,
   McpExternalPluginOptions,
   McpInternalOnlyPluginOptions,
-  McpOAuthClient,
   McpSession,
   PluginOptions,
 } from './types.js';

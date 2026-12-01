@@ -13,7 +13,7 @@
       <template v-else-if="authorization">
         <p :class="TEXT_CLASSES">
           <b class="font-semibold text-lightDialogHeaderText dark:text-darkDialogHeaderText">{{ authorization.clientName }}</b>
-          <span v-if="authorization.clientHost"> ({{ authorization.clientHost }})</span>
+          <span> ({{ authorization.clientHost }})</span>
           <!-- the template compiler drops whitespace between tags, the client name needs a space before the text -->
           {{ ' ' }}
           <template v-if="readOnly">{{ $t('asks to act on your behalf in {brand}: it will see all data you can see, but not change it.', { brand: brandName }) }}</template>
@@ -56,7 +56,7 @@ const TEXT_CLASSES = 'text-sm text-lightDialogBodyText dark:text-darkDialogBodyT
 
 type Authorization = {
   clientName: string;
-  clientHost: string | null;
+  clientHost: string;
   redirectHost: string;
   loopbackRedirect: boolean;
   serverReadOnly: boolean;

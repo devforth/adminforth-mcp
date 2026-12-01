@@ -336,9 +336,8 @@ async function revoke(authSecret: AuthSecret) {
   }
 }
 
-// client_id is a metadata document URL; a client configured in devOAuthClients may have a plain id.
 function oauthClientHost(clientId: string) {
-  return URL.parse(clientId)?.host ?? clientId;
+  return new URL(clientId).host;
 }
 
 function describeAgent(agent: Agent) {

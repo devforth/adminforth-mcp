@@ -78,22 +78,18 @@ export class McpOAuth {
   private readonly issuer: string;
   private readonly apiUrl: string;
   private readonly consentPageUrl: string;
-  private readonly configuredClients: Map<string, McpOAuthClient>;
   private readonly fetchedClients = new Map<string, { client: McpOAuthClient; expiresAt: number }>();
 
   /**
-   * `configuredClients` are trusted as is, without fetching their client metadata documents. `serverReadOnly` is
-   * the plugin readOnly option for a user: it makes the connections of that user read-only, whatever they choose on
-   * the consent page.
+   * `serverReadOnly` is the plugin readOnly option for a user: it makes the connections of that user read-only,
+   * whatever they choose on the consent page.
    */
   constructor(
     private readonly adminforth: IAdminForth,
     private readonly store: McpAuthSecretStore,
     urls: McpUrls,
-    configuredClients: McpOAuthClient[] = [],
     private readonly serverReadOnly: ServerReadOnly,
   ) {
-    this.configuredClients = new Map(configuredClients.map((client) => [client.clientId, client]));
     this.apiUrl = urls.apiUrl;
     this.mcpUrl = urls.mcpUrl;
     this.issuer = this.mcpUrl;
@@ -148,7 +144,7 @@ export class McpOAuth {
     if (!redirectUrl || !isAllowedRedirectUri(redirectUrl)) {
       throw new OAuthError('invalid_request', 'redirect_uri must use https unless it points to localhost');
     }
-    if (!this.configuredClients.has(params.client_id) && !isClientIdUrl(params.client_id)) {
+    if (!isClientIdUrl(params.client_id)) {
       throw new OAuthError('invalid_client', 'client_id must be the https URL of a client metadata document');
     }
 
@@ -167,8 +163,7 @@ export class McpOAuth {
     const { request, client, redirectUrl } = await this.verifyAuthorizationRequest(signedRequest);
     return {
       clientName: client.clientName,
-      // Null for a configured client whose client_id is not a metadata document URL.
-      clientHost: URL.parse(request.clientId)?.host ?? null,
+      clientHost: new URL(request.clientId).host,
       redirectHost: redirectUrl.host,
       loopbackRedirect: isLoopbackUrl(redirectUrl),
       serverReadOnly: await this.serverReadOnly(adminUser),
@@ -243,9 +238,6 @@ export class McpOAuth {
 
   /** The consent page loads the client to describe it and again to resolve the request, hence the cache. */
   private async lookUpClient(clientId: string): Promise<McpOAuthClient> {
-    const configured = this.configuredClients.get(clientId);
-    if (configured) return configured;
-
     const cached = this.fetchedClients.get(clientId);
     if (cached && cached.expiresAt > Date.now()) return cached.client;
 
