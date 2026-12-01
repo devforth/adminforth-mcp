@@ -31,6 +31,9 @@ export function createPlugin({
   registeredSchemas = [],
   twoFactorsAuth,
   customComponentsDir,
+  icon,
+  favicon,
+  brandLogo,
   globalPlugins = [],
   resourcePlugins = [],
   resources = [],
@@ -45,7 +48,7 @@ export function createPlugin({
     config: {
       baseUrl: '',
       auth: { usersResourceId: 'admin_users', usernameField: 'email' },
-      customization: { brandName: 'Test Admin', customPages: [], customComponentsDir },
+      customization: { brandName: 'Test Admin', customPages: [], customComponentsDir, favicon, brandLogo },
       globalPlugins,
       resources: [
         ...(internalOnly ? [] : [{ resourceId: 'mcp_auth_secrets', columns, options: {} }]),
@@ -93,8 +96,8 @@ export function createPlugin({
   };
 
   const plugin = new AdminForthMcpPlugin(internalOnly
-    ? { internalOnly, readOnly }
-    : { adminPanelOrigin, authSecretResource: SECRET_OPTIONS, readOnly });
+    ? { internalOnly, readOnly, icon }
+    : { adminPanelOrigin, authSecretResource: SECRET_OPTIONS, readOnly, icon });
   plugin.modifyGlobalConfig(adminforth);
 
   const endpoints = new Map();

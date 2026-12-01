@@ -2,6 +2,7 @@ import {
   createMcpHandler,
   InMemoryTransport,
   McpServer,
+  type Icon,
   type Implementation,
   type Tool,
   type Transport,
@@ -20,6 +21,7 @@ export function createMcpServerPresentation(
   adminPanelUrl: string,
   guidance = '',
   readOnly = false,
+  icon?: Icon,
 ): McpServerPresentation {
   const adminPanel = `AdminForth admin panel for "${brandName}" at ${adminPanelUrl}`;
   return {
@@ -29,6 +31,7 @@ export function createMcpServerPresentation(
       version: '1.0.0',
       description: `${adminPanel}.`,
       websiteUrl: adminPanelUrl,
+      icons: icon && [icon],
     },
     instructions: [
       `This is the ${adminPanel}. Use its tools to ${readOnly ? 'read' : 'read and update'} data allowed for the authenticated user.`,

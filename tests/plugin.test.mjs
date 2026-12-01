@@ -371,6 +371,40 @@ test('offers skills of the project and of other plugins', async () => {
   );
 });
 
+const ICON_FILES = { 'mcp.png': 'image/png', 'favicon.ico': 'image/x-icon', 'logo.svg': 'image/svg+xml' };
+
+async function serverIcons(iconOptions) {
+  const customComponentsDir = mkdtempSync(join(tmpdir(), 'adminforth-mcp-icons-'));
+  for (const name of Object.keys(ICON_FILES)) writeFileSync(join(customComponentsDir, name), name);
+  const { plugin } = createPlugin({ internalOnly: true, customComponentsDir, ...iconOptions });
+  const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
+  return client.initialize.serverInfo.icons;
+}
+
+function dataUriIcons(name) {
+  const mimeType = ICON_FILES[name];
+  return [{ src: `data:${mimeType};base64,${Buffer.from(name).toString('base64')}`, mimeType }];
+}
+
+test('sends the icon option as the server icon', async () => {
+  assert.deepEqual(
+    await serverIcons({ icon: '@@/mcp.png', favicon: '@@/favicon.ico', brandLogo: '@@/logo.svg' }),
+    dataUriIcons('mcp.png'),
+  );
+});
+
+test('sends the favicon as the server icon without the icon option', async () => {
+  assert.deepEqual(await serverIcons({ favicon: '@@/favicon.ico', brandLogo: '@@/logo.svg' }), dataUriIcons('favicon.ico'));
+});
+
+test('sends the brand logo as the server icon without a favicon', async () => {
+  assert.deepEqual(await serverIcons({ brandLogo: '@@/logo.svg' }), dataUriIcons('logo.svg'));
+});
+
+test('sends no server icon when the brand logo is not a custom folder file', async () => {
+  assert.equal(await serverIcons({ brandLogo: 'https://cdn.example/logo.svg' }), undefined);
+});
+
 test('shows agents with their logos in the executed by column of the audit log', () => {
   const auditLog = { className: 'AuditLogPlugin', customFolderPath: join(tmpdir(), 'no-such-plugin'), pluginOptions: { resourceColumns: { resourceExecutedByColumnName: 'executed_by' } } };
   const ownComponent = { file: '@@/OwnExecutedBy.vue' };

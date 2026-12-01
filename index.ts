@@ -8,7 +8,7 @@ import {
 } from 'adminforth';
 import { McpAdminPanelConfirmation, WAIT_FOR_CONFIRMATION_TOOL_NAME } from './adminPanelConfirmation.js';
 import { registerConfirmationEndpoints } from './endpoints/confirmation.js';
-import type { Transport } from '@modelcontextprotocol/server';
+import type { Icon, Transport } from '@modelcontextprotocol/server';
 import { AdminForthApiTools } from './apiTools.js';
 import { formatMcpExecutedBy, readMcpClient, UNKNOWN_CLIENT } from './clientInfo.js';
 import { createMcpServerPresentation, McpProtocol, type McpProtocolContext } from './mcpProtocol.js';
@@ -22,6 +22,7 @@ import type { McpOAuth } from './oauth/authorizationServer.js';
 import { setupOAuth } from './oauth/setup.js';
 import { requestExtra } from './requestExtra.js';
 import { McpResourceVisibility } from './resourceVisibility.js';
+import { loadServerIcon } from './serverIcon.js';
 import { createServerReadOnly, type ServerReadOnly } from './serverReadOnly.js';
 import { FETCH_SKILL_TOOL_NAME, McpSkills } from './skills.js';
 import { findContextualTwoFactorsAuth } from './twoFactorContext.js';
@@ -72,6 +73,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
   private resourceVisibility!: McpResourceVisibility;
   private adminPanelConfirmation?: McpAdminPanelConfirmation;
   private skills!: McpSkills;
+  private serverIcon?: Icon;
   private readonly protocol = new McpProtocol();
   private readonly serverReadOnly: ServerReadOnly;
 
@@ -117,6 +119,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
       toolTimeoutMs,
       this.adminPanelConfirmation,
     );
+    this.serverIcon = loadServerIcon(adminforth.config.customization, this.options.icon);
     const { customComponentsDir } = adminforth.config.customization;
     const otherPlugins = [
       ...(adminforth.config.globalPlugins ?? []),
@@ -326,6 +329,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
         createAdminPanelUrl(session.adminPanelOrigin, this.adminforth.config.baseUrl),
         this.skills.serverInstructions(),
         readOnly,
+        this.serverIcon,
       ),
       listTools: () => [
         ...this.apiTools.list(readOnly),

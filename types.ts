@@ -43,6 +43,12 @@ interface McpCommonPluginOptions extends PluginsCommonOptions {
    * Without it, read-only mode is chosen per auth secret.
    */
   readOnly?: boolean | ((input: { adminUser: AdminUser }) => boolean | Promise<boolean>);
+  /**
+   * Icon MCP clients show for this server, a png, jpg, svg, webp or ico file from the custom components folder,
+   * e.g. `'@@/assets/mcp-icon.png'`. Sent as a data URI in serverInfo. Defaults to `customization.favicon`, then
+   * `customization.brandLogo`, when they are `@@/` files.
+   */
+  icon?: string;
 }
 
 /** Serves MCP clients over HTTP besides the in-process connections of the agent plugin. */
