@@ -30,6 +30,16 @@ test('creates, authenticates, tracks, lists, and revokes auth secret records', a
       updates.push({ id, values });
       return { ok: true };
     },
+    asSystem: ({ record }) => ({
+      create: async (newRecord) => {
+        authSecretRecords.push(newRecord);
+        return { ok: true };
+      },
+      delete: async () => {
+        revokedRecord = record;
+        return true;
+      },
+    }),
   };
   const usersResource = {
     get: async () => userRecord,
@@ -46,14 +56,6 @@ test('creates, authenticates, tracks, lists, and revokes auth secret records', a
       ],
     },
     resource: (resourceId) => resourceId === 'mcp_auth_secrets' ? authSecretResource : usersResource,
-    createResourceRecord: async ({ record }) => {
-      authSecretRecords.push(record);
-      return { ok: true };
-    },
-    deleteResourceRecord: async ({ record }) => {
-      revokedRecord = record;
-      return { ok: true };
-    },
   };
   const adminUser = { pk: 'user-1', username: 'owner@example.com', dbUser: userRecord };
   const store = new McpAuthSecretStore(adminforth, new AuthSecretRepository(adminforth, options));

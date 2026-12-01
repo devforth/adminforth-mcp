@@ -3,12 +3,10 @@ import {
   Sorts,
   type AdminUser,
   type CreateResourceRecordResult,
-  type DeleteResourceRecordResult,
   type HttpExtra,
   type IAdminForth,
   type IAdminForthSingleFilter,
   type IOperationalResource,
-  type UpdateResourceRecordResult,
 } from 'adminforth';
 import type { McpAuthSecretResourceOptions, McpClientInfo } from '../types.js';
 
@@ -25,6 +23,12 @@ export interface AuthSecret {
 }
 
 export type NewAuthSecret = Pick<AuthSecret, 'id' | 'name' | 'secretHash' | 'userId' | 'readOnly' | 'oauthClientId'>;
+
+/** Result of `asSystem().update`, which deletes resolve to as well. */
+export interface ResourceWriteResult {
+  ok: boolean;
+  error?: string;
+}
 
 export class AuthSecretRepository {
   constructor(
@@ -65,15 +69,15 @@ export class AuthSecretRepository {
     });
   }
 
-  async deleteByIdAndUser(id: string, adminUser: AdminUser, extra: HttpExtra): Promise<DeleteResourceRecordResult | null> {
+  async deleteByIdAndUser(id: string, adminUser: AdminUser, extra: HttpExtra): Promise<ResourceWriteResult | null> {
     const record = await this.findRecordOfUser(id, adminUser);
     if (!record) return null;
 
     try {
       const deleted = await this.ownerWriter(adminUser, extra, { record }).delete(id);
-      return deleted ? {} : null;
+      return deleted ? { ok: true } : null;
     } catch (e) {
-      return { error: (e as Error).message };
+      return { ok: false, error: (e as Error).message };
     }
   }
 
@@ -82,7 +86,7 @@ export class AuthSecretRepository {
     readOnly: boolean,
     adminUser: AdminUser,
     extra: HttpExtra,
-  ): Promise<UpdateResourceRecordResult | null> {
+  ): Promise<ResourceWriteResult | null> {
     const oldRecord = await this.findRecordOfUser(id, adminUser);
     if (!oldRecord) return null;
 

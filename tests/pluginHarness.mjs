@@ -78,16 +78,18 @@ export function createPlugin({
         get: async (filter) => records.find((record) => matches(record, filter)) ?? null,
         list: async () => records,
         update: async (id, values) => Object.assign(records.find((record) => record.id === id), values),
+        asSystem: () => ({
+          create: async (record) => {
+            records.push(record);
+            return { ok: true };
+          },
+          update: async (id, values) => {
+            Object.assign(records.find((record) => record.id === id), values);
+            return { ok: true };
+          },
+        }),
       }
       : { get: async (filter) => userRecords.find((user) => matches(user, filter)) ?? null },
-    createResourceRecord: async ({ record }) => {
-      records.push(record);
-      return { ok: true };
-    },
-    updateResourceRecord: async ({ recordId, updates }) => {
-      Object.assign(records.find((record) => record.id === recordId), updates);
-      return { error: null };
-    },
   };
 
   const plugin = new AdminForthMcpPlugin(internalOnly

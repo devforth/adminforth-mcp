@@ -98,12 +98,14 @@ function setup({ readOnly = false } = {}) {
         },
         update: async (id, values) => Object.assign(records.find((record) => record.id === id), values),
         delete: async (id) => records.splice(records.findIndex((record) => record.id === id), 1),
+        asSystem: () => ({
+          create: async (record) => {
+            records.push(record);
+            return { ok: true };
+          },
+        }),
       }
       : { get: async (filter) => users[filter.value] ?? null },
-    createResourceRecord: async ({ record }) => {
-      records.push(record);
-      return { ok: true };
-    },
   };
   const store = new McpAuthSecretStore(adminforth, new AuthSecretRepository(adminforth, options));
   const oauth = new McpOAuth(adminforth, store, createMcpUrls('https://admin.example', '/admin'), createServerReadOnly(readOnly));
