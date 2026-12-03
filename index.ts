@@ -99,7 +99,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
     if (twoFactorsAuth) {
       adminforth.config.customization.customPages.push({
         path: CONFIRMATION_PAGE_PATH,
-        component: { file: this.componentPath('McpConfirm.vue'), meta: { sidebarAndHeader: 'none' } },
+        component: { file: this.componentPath('McpConfirm.vue'), meta: { sidebarAndHeader: 'none', hideFromSearchEngines: true } },
       });
       this.adminPanelConfirmation = new McpAdminPanelConfirmation(
         adminforth,

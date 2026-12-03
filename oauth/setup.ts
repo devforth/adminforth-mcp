@@ -26,7 +26,7 @@ export function setupOAuth(
     path: CONSENT_PAGE_PATH,
     component: {
       file: consentPageFile,
-      meta: { sidebarAndHeader: 'none' },
+      meta: { sidebarAndHeader: 'none', hideFromSearchEngines: true },
     },
   });
 
