@@ -405,6 +405,14 @@ test('sends no server icon when the brand logo is not a custom folder file', asy
   assert.equal(await serverIcons({ brandLogo: 'https://cdn.example/logo.svg' }), undefined);
 });
 
+test('sends no server icon instead of failing when the favicon type is not supported', async () => {
+  assert.equal(await serverIcons({ favicon: '@@/favicon.gif' }), undefined);
+});
+
+test('falls back to brandLogo when the favicon type is not supported', async () => {
+  assert.deepEqual(await serverIcons({ favicon: '@@/favicon.gif', brandLogo: '@@/logo.svg' }), dataUriIcons('logo.svg'));
+});
+
 test('shows agents with their logos in the executed by column of the audit log', () => {
   const auditLog = { className: 'AuditLogPlugin', customFolderPath: join(tmpdir(), 'no-such-plugin'), pluginOptions: { resourceColumns: { resourceExecutedByColumnName: 'executed_by' } } };
   const ownComponent = { file: '@@/OwnExecutedBy.vue' };

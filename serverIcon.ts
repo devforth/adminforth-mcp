@@ -17,9 +17,10 @@ export function loadServerIcon(
   { customComponentsDir, favicon, brandLogo }: AdminForthConfigCustomization,
   icon?: string,
 ): Icon | undefined {
-  const iconFile = [icon, favicon, brandLogo].find((value) => value?.startsWith(CUSTOM_FILE_PREFIX));
+  const iconFile = [icon, favicon, brandLogo].find((value) => value?.startsWith(CUSTOM_FILE_PREFIX)
+    && (value === icon || ICON_MIME_TYPES[extname(value).toLowerCase()]));
   if (!iconFile) return undefined;
-  const mimeType = ICON_MIME_TYPES[extname(iconFile)];
+  const mimeType = ICON_MIME_TYPES[extname(iconFile).toLowerCase()];
   if (!mimeType) {
     throw new Error(
       `AdminForthMcpPlugin: icon "${iconFile}" must be one of ${Object.keys(ICON_MIME_TYPES).join(', ')} files`,
