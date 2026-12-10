@@ -130,7 +130,7 @@ export class McpAuthSecretStore {
   /** Access tokens are checked against their grant on every request, so revoking the grant applies at once. */
   async authenticateOAuthGrant(grantId: string, userId: string): Promise<AuthenticatedMcpSecret | null> {
     const grant = await this.repository.findById(grantId);
-    return grant?.userId === userId && grant.oauthClientId ? this.toAuthenticated(grant) : null;
+    return grant && String(grant.userId) === String(userId) && grant.oauthClientId ? this.toAuthenticated(grant) : null;
   }
 
   private async loadAdminUser(pk: string): Promise<AdminUser | null> {

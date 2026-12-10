@@ -267,7 +267,7 @@ export class McpAdminPanelConfirmation {
   private open(confirmationId: string, adminUser: AdminUser): PendingCall | { error: string } {
     const pending = this.pending.get(confirmationId);
     if (!pending) return { error: 'This confirmation link is invalid or expired. Ask your agent for a new one.' };
-    if (pending.userPk !== adminUser.pk) return { error: 'This confirmation link was created for another user.' };
+    if (String(pending.userPk) !== String(adminUser.pk)) return { error: 'This confirmation link was created for another user.' };
     if (pending.running) return { error: 'This action is already running.' };
     if (pending.settled) return { error: 'This action was already confirmed or declined.' };
     return pending;

@@ -179,6 +179,13 @@ test('denies access by another user or MCP connection', async () => {
   assert.equal(calls.length, 0);
 });
 
+test('opens the link for a user with an integer primary key', () => {
+  const { offer, confirmation } = setup();
+  // The MCP session keeps the stored string pk, the admin panel session has the number.
+  const id = offer(CONNECTION, ARGS, { pk: '7' });
+  assert.equal(confirmation.describe(id, { pk: 7 }).actions.length, 1);
+});
+
 test('declining settles the wait without executing the action', async () => {
   const { confirmation, id, calls } = setup();
   assert.deepEqual(confirmation.decline([id], USER), { ok: true });
