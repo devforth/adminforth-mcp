@@ -1,6 +1,6 @@
 {
   "name": "@adminforth/mcp",
-  "version": "1.0.0",
+  "version": "0.0.0-semantic-release",
   "description": "Expose AdminForth APIs as an authenticated MCP server",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
