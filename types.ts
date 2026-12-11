@@ -49,6 +49,12 @@ interface McpCommonPluginOptions extends PluginsCommonOptions {
    * `customization.brandLogo`, when they are `@@/` files.
    */
   icon?: string;
+  /**
+   * `false` turns off admin-panel confirmation of 2FA-gated tool calls: no /mcp-confirm page, confirmation routes or
+   * wait_for_confirmation tool. Handlers then run without the MCP verification context, so a failed verifyAuto returns
+   * its failure (for example BROWSER_CONTEXT_REQUIRED) instead of stopping the call, and the handler must check it.
+   */
+  adminPanelConfirmation?: boolean;
 }
 
 /** Serves MCP clients over HTTP besides the in-process connections of the agent plugin. */

@@ -30,6 +30,7 @@ export function createPlugin({
   readOnly,
   registeredSchemas = [],
   twoFactorsAuth,
+  adminPanelConfirmation,
   customComponentsDir,
   icon,
   favicon,
@@ -96,8 +97,8 @@ export function createPlugin({
   };
 
   const plugin = new AdminForthMcpPlugin(internalOnly
-    ? { internalOnly, readOnly, icon }
-    : { adminPanelOrigin, authSecretResource: SECRET_OPTIONS, readOnly, icon });
+    ? { internalOnly, readOnly, icon, adminPanelConfirmation }
+    : { adminPanelOrigin, authSecretResource: SECRET_OPTIONS, readOnly, icon, adminPanelConfirmation });
   plugin.modifyGlobalConfig(adminforth);
 
   const endpoints = new Map();

@@ -95,7 +95,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
     }
     this.showAgentLogosInAuditLog(adminforth.config.resources);
     const toolTimeoutMs = this.options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
-    const twoFactorsAuth = findContextualTwoFactorsAuth(adminforth);
+    const twoFactorsAuth = this.options.adminPanelConfirmation === false ? undefined : findContextualTwoFactorsAuth(adminforth);
     if (twoFactorsAuth) {
       adminforth.config.customization.customPages.push({
         path: CONFIRMATION_PAGE_PATH,

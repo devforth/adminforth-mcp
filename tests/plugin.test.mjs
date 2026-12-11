@@ -120,10 +120,15 @@ test('hides the auth secret resource from agents', () => {
   assert.deepEqual(authSecrets.options.agent, { hiddenFromAgents: true });
 });
 
-test('offers admin panel confirmation only with a 2FA plugin that verifies external requests', async () => {
+test('offers admin panel confirmation only with a 2FA plugin that verifies external requests, unless turned off', async () => {
   const contextualTwoFactorsAuth = { withVerificationContext: (verificationResult, extra, callback) => callback() };
-  for (const [twoFactorsAuth, offered] of [[undefined, false], [{}, false], [contextualTwoFactorsAuth, true]]) {
-    const { endpoints, adminforth, callMcp } = createPlugin({ twoFactorsAuth });
+  for (const [twoFactorsAuth, adminPanelConfirmation, offered] of [
+    [undefined, undefined, false],
+    [{}, undefined, false],
+    [contextualTwoFactorsAuth, undefined, true],
+    [contextualTwoFactorsAuth, false, false],
+  ]) {
+    const { endpoints, adminforth, callMcp } = createPlugin({ twoFactorsAuth, adminPanelConfirmation });
     const secret = await createSecret(endpoints);
     assert.equal(adminforth.config.customization.customPages.some((page) => page.path === '/mcp-confirm'), offered);
     assert.equal(endpoints.has('POST /mcp/confirmation/run'), offered);
