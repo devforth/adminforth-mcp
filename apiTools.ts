@@ -26,8 +26,9 @@ const ANY_ARGUMENTS_SCHEMA = { type: 'object', properties: {}, additionalPropert
 const TOOL_TIMEOUT = Symbol('TOOL_TIMEOUT');
 // _label repeats field values of the row, _clickUrl is a frontend navigation helper.
 const ROW_HELPER_FIELDS = new Set(['_label', '_clickUrl']);
-// destructiveHint is only a hint: whether a client asks for approval depends on its permission mode,
-// so dangerous tools also require a confirmation in chat.
+// Every tool not marked onlyReadsData counts as one that changes data, so a new endpoint of any plugin asks for a
+// confirmation without opting in. destructiveHint is only a hint: whether a client asks for approval depends on its
+// permission mode, so these tools also require a confirmation in chat.
 const DANGEROUS_TOOL_NOTE = 'This tool changes data. If you have not loaded the mutate-data skill yet, load it with fetch_skill first. Before calling, show the user exactly what will change and wait for their explicit confirmation in chat, even when the client does not ask for approval.';
 
 // Column properties needed to read, filter and aggregate records; writes need the detailed response.
@@ -356,12 +357,7 @@ export class AdminForthApiTools {
       inputSchema: compactInputSchema(
         pluginClass ? withPluginInstanceIdArgument(inputSchema, pluginClass) : inputSchema,
       ) as Tool['inputSchema'],
-      ...(schema.agent?.onlyReadsData && {
-        annotations: { readOnlyHint: true },
-      }),
-      ...(schema.agent?.requiresHumanApproval && {
-        annotations: { destructiveHint: true },
-      }),
+      annotations: schema.agent?.onlyReadsData ? { readOnlyHint: true } : { destructiveHint: true },
     };
   }
 
@@ -387,7 +383,7 @@ export class AdminForthApiTools {
       schema.description,
       this.toolOverrides[name]?.descriptionNote,
       pluginClass && `Runs for one ${pluginClass} instance: pass its pluginInstanceId from plugins of get_resource.`,
-      schema.agent?.requiresHumanApproval && DANGEROUS_TOOL_NOTE,
+      !schema.agent?.onlyReadsData && DANGEROUS_TOOL_NOTE,
     ].filter(Boolean).join(' ');
     return description ? { description } : {};
   }

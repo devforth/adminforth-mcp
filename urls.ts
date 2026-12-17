@@ -1,6 +1,7 @@
 export const MCP_PATH = '/mcp';
 export const CONFIRMATION_PAGE_PATH = '/mcp-confirm';
 export const CONSENT_PAGE_PATH = '/mcp-authorize';
+export const SETTINGS_PAGE_PATH = '/settings/mcp';
 
 export const OAUTH_PATHS = {
   protectedResourceMetadata: `${MCP_PATH}/oauth-protected-resource`,

@@ -159,8 +159,8 @@ const authSecrets = ref<AuthSecret[]>([]);
 const loading = ref(true);
 const dialogRef = ref();
 const secretName = ref('');
-// Read-only is the default; with the plugin readOnly option the checkbox stays checked and locked.
-const secretReadOnly = ref(true);
+// Full access is the default; with the plugin readOnly option the checkbox stays checked and locked.
+const secretReadOnly = ref(false);
 const serverReadOnly = ref(false);
 const createdSecret = ref('');
 const creating = ref(false);
@@ -270,7 +270,7 @@ async function loadAuthSecrets() {
 
 function openConnectDialog() {
   secretName.value = '';
-  secretReadOnly.value = true;
+  secretReadOnly.value = false;
   createdSecret.value = '';
   dialogRef.value?.open();
 }

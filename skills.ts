@@ -5,6 +5,7 @@ import type { Tool } from '@modelcontextprotocol/server';
 
 export const FETCH_SKILL_TOOL_NAME = 'fetch_skill';
 const INSTRUCTIONS_FILE_NAME = 'instructions.md';
+const WRITE_INSTRUCTIONS_FILE_NAME = 'write-instructions.md';
 const SKILLS_DIR_NAME = 'skills';
 const SKILL_FILE_NAME = 'SKILL.md';
 // SKILL.md starts with YAML frontmatter between two --- lines, the rest is the skill body.
@@ -19,6 +20,7 @@ interface McpSkill {
   name: string;
   description: string;
   instructions: string;
+  changesData: boolean;
 }
 
 function renderTemplate(template: string, values: TemplateValues, source: string): string {
@@ -33,11 +35,12 @@ function renderTemplate(template: string, values: TemplateValues, source: string
 function readSkill(skillsDir: string, directoryName: string, render: RenderSkillText): McpSkill {
   const file = join(skillsDir, directoryName, SKILL_FILE_NAME);
   const [, frontmatter, body] = readFileSync(file, 'utf8').match(SKILL_FILE_RE)!;
-  const metadata = YAML.parse(frontmatter) as { name: string; description: string };
+  const metadata = YAML.parse(frontmatter) as { name: string; description: string; changesData?: boolean };
   return {
     name: metadata.name,
     description: render(metadata.description, file),
     instructions: render(body.trim(), file),
+    changesData: metadata.changesData ?? false,
   };
 }
 
@@ -47,19 +50,27 @@ function readSkills(skillsDir: string, render: RenderSkillText): McpSkill[] {
     .map((entry) => readSkill(skillsDir, entry.name, render));
 }
 
+function readInstructions(customFolderPath: string, fileName: string, values: TemplateValues): string {
+  const file = join(customFolderPath, fileName);
+  return renderTemplate(readFileSync(file, 'utf8').trim(), values, file);
+}
+
 /**
  * Guidance for MCP clients, kept as Markdown in the plugin `custom` folder: `instructions.md` holds the rules every
- * client gets in the server instructions, `skills/<name>/SKILL.md` the detailed rules clients load with fetch_skill.
+ * client gets in the server instructions, `write-instructions.md` the rules only clients that can change data get,
+ * `skills/<name>/SKILL.md` the detailed rules clients load with fetch_skill. A skill with `changesData: true` in its
+ * frontmatter is hidden from read-only sessions, which have no tools to follow it.
  * Skills from `skills` of the shared custom folders (the project and other plugins) are added as written; a skill
  * whose name is already taken by the plugin or an earlier folder is skipped.
  */
 export class McpSkills {
   private readonly instructions: string;
+  private readonly writeInstructions: string;
   private readonly skills: Map<string, McpSkill>;
 
   constructor(customFolderPath: string, values: TemplateValues, sharedCustomFolderPaths: string[] = []) {
-    const instructionsFile = join(customFolderPath, INSTRUCTIONS_FILE_NAME);
-    this.instructions = renderTemplate(readFileSync(instructionsFile, 'utf8').trim(), values, instructionsFile);
+    this.instructions = readInstructions(customFolderPath, INSTRUCTIONS_FILE_NAME, values);
+    this.writeInstructions = readInstructions(customFolderPath, WRITE_INSTRUCTIONS_FILE_NAME, values);
 
     const skills = [
       ...readSkills(join(customFolderPath, SKILLS_DIR_NAME), (text, file) => renderTemplate(text, values, file)),
@@ -76,35 +87,44 @@ export class McpSkills {
     );
   }
 
-  serverInstructions(): string {
-    const skillList = Array.from(this.skills.values())
+  private available(readOnly: boolean): McpSkill[] {
+    return Array.from(this.skills.values()).filter((skill) => !(readOnly && skill.changesData));
+  }
+
+  private availableNames(readOnly: boolean): string[] {
+    return this.available(readOnly).map((skill) => skill.name);
+  }
+
+  serverInstructions(readOnly: boolean): string {
+    const skillList = this.available(readOnly)
       .map((skill) => `- ${skill.name}: ${skill.description}`)
       .join('\n');
     return [
-      this.instructions,
+      readOnly ? this.instructions : `${this.instructions}\n${this.writeInstructions}`,
       `Before a task, load the matching skill with ${FETCH_SKILL_TOOL_NAME}; it has the detailed rules:\n${skillList}`,
     ].join('\n\n');
   }
 
-  toolDefinition(): Tool {
+  toolDefinition(readOnly: boolean): Tool {
+    const names = this.availableNames(readOnly);
     return {
       name: FETCH_SKILL_TOOL_NAME,
-      description: `Returns the detailed rules of a skill for working with this admin panel. Load the matching skill before the task. Skills: ${Array.from(this.skills.keys()).join(', ')}.`,
+      description: `Returns the detailed rules of a skill for working with this admin panel. Load the matching skill before the task. Skills: ${names.join(', ')}.`,
       inputSchema: {
         type: 'object',
         required: ['skillName'],
         properties: {
-          skillName: { type: 'string', enum: Array.from(this.skills.keys()) },
+          skillName: { type: 'string', enum: names },
         },
       },
     };
   }
 
-  call(args: Record<string, unknown> | undefined): { output: unknown; isError: boolean } {
-    const skill = this.skills.get(String(args?.skillName));
+  call(args: Record<string, unknown> | undefined, readOnly: boolean): { output: unknown; isError: boolean } {
+    const skill = this.available(readOnly).find((available) => available.name === String(args?.skillName));
     if (!skill) {
       return {
-        output: { error: `Unknown skill: ${args?.skillName}`, skills: Array.from(this.skills.keys()) },
+        output: { error: `Unknown skill: ${args?.skillName}`, skills: this.availableNames(readOnly) },
         isError: true,
       };
     }

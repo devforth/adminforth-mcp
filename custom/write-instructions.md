@@ -1,0 +1,1 @@
+- Before calling a tool whose description says it changes data, show the user exactly what will change and wait for their explicit confirmation in chat, whatever skill it belongs to.

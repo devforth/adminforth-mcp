@@ -11,7 +11,7 @@ import { registerConfirmationEndpoints } from './endpoints/confirmation.js';
 import type { Icon, Transport } from '@modelcontextprotocol/server';
 import { AdminForthApiTools } from './apiTools.js';
 import { formatMcpExecutedBy, readMcpClient, UNKNOWN_CLIENT } from './clientInfo.js';
-import { createMcpServerPresentation, McpProtocol, type McpProtocolContext } from './mcpProtocol.js';
+import { createMcpServerPresentation, McpProtocol, type McpProtocolContext, type McpReadOnly } from './mcpProtocol.js';
 import { McpAuthSecretStore, SECRET_PREFIX } from './authSecretStore.js';
 import { registerMcpEndpoints } from './endpoints/mcp.js';
 import { registerOAuthEndpoints } from './endpoints/oAuth.js';
@@ -27,7 +27,14 @@ import { createServerReadOnly, type ServerReadOnly } from './serverReadOnly.js';
 import { FETCH_SKILL_TOOL_NAME, McpSkills } from './skills.js';
 import { findContextualTwoFactorsAuth } from './twoFactorContext.js';
 import type { McpAuthSecretResourceOptions, McpExternalPluginOptions, McpSession, PluginOptions } from './types.js';
-import { adminApiPrefix, CONFIRMATION_PAGE_PATH, createAdminPanelUrl, createMcpUrls, type McpUrls } from './urls.js';
+import {
+  adminApiPrefix,
+  CONFIRMATION_PAGE_PATH,
+  createAdminPanelUrl,
+  createMcpUrls,
+  SETTINGS_PAGE_PATH,
+  type McpUrls,
+} from './urls.js';
 
 const BEARER_TOKEN_RE = /^Bearer (\S+)$/i;
 const CREDENTIAL_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie']);
@@ -320,24 +327,33 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
     return this.protocol.open(await this.sessionContext(session));
   }
 
+  /** The plugin readOnly option goes first: while it is on, the user cannot turn read-only off for a connection. */
+  private async sessionReadOnly(session: McpSession): Promise<McpReadOnly | undefined> {
+    if (await this.serverReadOnly(session.adminUser)) return { reason: 'server' };
+    if (!session.readOnly) return undefined;
+    const { baseUrl } = this.adminforth.config;
+    return { reason: 'connection', settingsUrl: createAdminPanelUrl(session.adminPanelOrigin, `${baseUrl}${SETTINGS_PAGE_PATH}`) };
+  }
+
   private async sessionContext(session: McpSession): Promise<McpProtocolContext> {
-    const readOnly = session.readOnly || await this.serverReadOnly(session.adminUser);
+    const readOnlyState = await this.sessionReadOnly(session);
+    const readOnly = Boolean(readOnlyState);
     const headers = withoutCredentials(session.headers);
     return {
       ...createMcpServerPresentation(
         this.adminforth.config.customization.brandName,
         createAdminPanelUrl(session.adminPanelOrigin, this.adminforth.config.baseUrl),
-        this.skills.serverInstructions(),
-        readOnly,
+        this.skills.serverInstructions(readOnly),
+        readOnlyState,
         this.serverIcon,
       ),
       listTools: () => [
         ...this.apiTools.list(readOnly),
-        this.skills.toolDefinition(),
+        this.skills.toolDefinition(readOnly),
         ...(this.adminPanelConfirmation ? [this.adminPanelConfirmation.toolDefinition()] : []),
       ],
       callTool: async (name, arguments_, signal) => {
-        if (name === FETCH_SKILL_TOOL_NAME) return this.skills.call(arguments_);
+        if (name === FETCH_SKILL_TOOL_NAME) return this.skills.call(arguments_, readOnly);
         if (name === WAIT_FOR_CONFIRMATION_TOOL_NAME && this.adminPanelConfirmation) {
           return this.adminPanelConfirmation.wait(String(arguments_?.confirmationId), session.connection.id);
         }
