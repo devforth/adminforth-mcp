@@ -108,19 +108,26 @@ test('lists endpoints with handlers as tools, except the ones hidden from agents
   assert.deepEqual(tools.list(false).map((tool) => tool.name), ['get_resource', 'plugin_abc123_upload']);
 });
 
-test('marks dangerous tools and asks for a confirmation in their description', () => {
+test('marks every tool that is not read-only as dangerous and asks for a confirmation in its description', () => {
   const tools = createTools([
     { path: '/delete_record', description: 'Deletes a record.', agent: { requiresHumanApproval: true }, handler: async () => ({}) },
+    // a plugin endpoint without agent metadata, and one which turns off the approval of the agent plugin
+    { path: '/deactivate_user', description: 'Deactivates a user.', handler: async () => ({}) },
+    { path: '/move_widget', description: 'Moves a widget.', agent: { requiresHumanApproval: false }, handler: async () => ({}) },
+    { path: '/get_tasks', description: 'Gets tasks.', agent: { onlyReadsData: true }, handler: async () => ({}) },
   ]);
 
-  const [tool] = tools.list(false);
-  assert.deepEqual(tool.annotations, { destructiveHint: true });
-  assert.match(tool.description, /^Deletes a record\. /);
-  assert.match(tool.description, /wait for their explicit confirmation/);
+  const byName = Object.fromEntries(tools.list(false).map((tool) => [tool.name, tool]));
+  for (const name of ['delete_record', 'deactivate_user', 'move_widget']) {
+    assert.deepEqual(byName[name].annotations, { destructiveHint: true }, name);
+    assert.match(byName[name].description, /\. This tool changes data\. .*wait for their explicit confirmation/, name);
+  }
+  assert.deepEqual(byName.get_tasks.annotations, { readOnlyHint: true });
+  assert.equal(byName.get_tasks.description, 'Gets tasks.');
 });
 
-test('omits the description of an undocumented tool', () => {
-  const tools = createTools([{ path: '/plugin/abc123/upload', handler: async () => ({}) }]);
+test('omits the description of an undocumented read-only tool', () => {
+  const tools = createTools([{ path: '/plugin/abc123/preview', agent: { onlyReadsData: true }, handler: async () => ({}) }]);
 
   assert.equal('description' in tools.list(false)[0], false);
 });

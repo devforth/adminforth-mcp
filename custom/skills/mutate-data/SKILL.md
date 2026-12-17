@@ -1,6 +1,7 @@
 ---
 name: mutate-data
 description: Create, update or delete records and run custom actions. Load it before any change.
+changesData: true
 ---
 
 # Tools
