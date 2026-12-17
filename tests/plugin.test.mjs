@@ -289,6 +289,7 @@ test('opens an in-memory connection that calls tools as the session user', async
   const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
 
   assert.match(client.initialize.instructions, /fetch_skill/);
+  assert.doesNotMatch(client.initialize.instructions, /read-only|administrator/);
   assert.deepEqual((await client.call('tools/list')).tools.map((tool) => tool.name), ['delete_record', 'get_resource', 'fetch_skill']);
   const result = await client.call('tools/call', { name: 'delete_record', arguments: {} });
   assert.equal(result.isError, false);
@@ -338,6 +339,17 @@ test('applies the readOnly option to in-memory connections', async () => {
   const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
 
   assert.deepEqual((await client.call('tools/list')).tools.map((tool) => tool.name), ['get_resource', 'fetch_skill']);
+  assert.match(client.initialize.instructions, /only an administrator can allow it/);
+  assert.doesNotMatch(client.initialize.instructions, /settings\/mcp/);
+});
+
+test('tells the agent how the user turns off read-only of their connection', async () => {
+  const { plugin } = createPlugin({ registeredSchemas: TOOL_SCHEMAS });
+  const client = await connectClient(await plugin.openConnection({ ...AGENT_SESSION, readOnly: true }));
+
+  assert.deepEqual((await client.call('tools/list')).tools.map((tool) => tool.name), ['get_resource', 'fetch_skill']);
+  assert.match(client.initialize.instructions, /turn off "Read only" for this connection at https:\/\/agent\.example\/settings\/mcp and reconnect/);
+  assert.doesNotMatch(client.initialize.instructions, /administrator/);
 });
 
 test('aborts a tool call when its MCP HTTP request is aborted', async () => {

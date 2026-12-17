@@ -16,11 +16,23 @@ export interface McpServerPresentation {
   instructions: string;
 }
 
+/**
+ * Why a session cannot change data: `server` is the plugin readOnly option, which only the developer of the admin
+ * panel changes; `connection` is the choice of the user, who can turn it off on the MCP settings page.
+ */
+export type McpReadOnly = { reason: 'server' } | { reason: 'connection'; settingsUrl: string };
+
+function readOnlyNote(readOnly: McpReadOnly): string {
+  return readOnly.reason === 'server'
+    ? 'Changing data is turned off for this user in the admin panel configuration: if the user asks for a change, say that only an administrator can allow it.'
+    : `This connection is read-only, as the user chose when connecting: if the user asks for a change, tell them to turn off "Read only" for this connection at ${readOnly.settingsUrl} and reconnect this server.`;
+}
+
 export function createMcpServerPresentation(
   brandName: string,
   adminPanelUrl: string,
   guidance = '',
-  readOnly = false,
+  readOnly?: McpReadOnly,
   icon?: Icon,
 ): McpServerPresentation {
   const adminPanel = `AdminForth admin panel for "${brandName}" at ${adminPanelUrl}`;
@@ -35,6 +47,7 @@ export function createMcpServerPresentation(
     },
     instructions: [
       `This is the ${adminPanel}. Use its tools to ${readOnly ? 'read' : 'read and update'} data allowed for the authenticated user.`,
+      readOnly && readOnlyNote(readOnly),
       guidance,
     ].filter(Boolean).join('\n\n'),
   };

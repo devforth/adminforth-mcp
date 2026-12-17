@@ -164,6 +164,7 @@ export class McpOAuth {
     return {
       clientName: client.clientName,
       clientHost: new URL(request.clientId).host,
+      username: adminUser.username,
       redirectHost: redirectUrl.host,
       loopbackRedirect: isLoopbackUrl(redirectUrl),
       serverReadOnly: await this.serverReadOnly(adminUser),
