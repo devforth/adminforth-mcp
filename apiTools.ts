@@ -124,6 +124,24 @@ function endpointPathToToolName(path: string): string {
   return path.replace(NON_TOOL_NAME_CHARACTER_RE, '_').replace(EDGE_UNDERSCORE_RE, '');
 }
 
+// get_resource_data → Get resource data
+function toolTitle(name: string): string {
+  const words = name.replaceAll('_', ' ');
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+// Every hint is set, so clients do not fall back to the MCP defaults. destructiveHint matches DANGEROUS_TOOL_NOTE.
+function toolAnnotations(name: string, agent: RegisteredToolSchema['agent']): Tool['annotations'] {
+  const readOnly = !!agent?.onlyReadsData;
+  return {
+    title: toolTitle(name),
+    readOnlyHint: readOnly,
+    destructiveHint: !readOnly,
+    idempotentHint: !!agent?.idempotent,
+    openWorldHint: agent?.callsExternalServices ?? true,
+  };
+}
+
 // instanceUniqueRepresentation is usually the value of one plugin option, like pathColumnName of the upload plugin,
 // and the option name tells agents what the instance works with. Only top-level options are compared, so adapters
 // are never read. A value no single option holds still tells instances of one plugin apart; a lone instance needs
@@ -357,7 +375,7 @@ export class AdminForthApiTools {
       inputSchema: compactInputSchema(
         pluginClass ? withPluginInstanceIdArgument(inputSchema, pluginClass) : inputSchema,
       ) as Tool['inputSchema'],
-      annotations: schema.agent?.onlyReadsData ? { readOnlyHint: true } : { destructiveHint: true },
+      annotations: toolAnnotations(name, schema.agent),
     };
   }
 

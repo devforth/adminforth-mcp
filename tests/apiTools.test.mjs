@@ -119,10 +119,10 @@ test('marks every tool that is not read-only as dangerous and asks for a confirm
 
   const byName = Object.fromEntries(tools.list(false).map((tool) => [tool.name, tool]));
   for (const name of ['delete_record', 'deactivate_user', 'move_widget']) {
-    assert.deepEqual(byName[name].annotations, { destructiveHint: true }, name);
+    assert.equal(byName[name].annotations.destructiveHint, true, name);
     assert.match(byName[name].description, /\. This tool changes data\. .*wait for their explicit confirmation/, name);
   }
-  assert.deepEqual(byName.get_tasks.annotations, { readOnlyHint: true });
+  assert.equal(byName.get_tasks.annotations.readOnlyHint, true);
   assert.equal(byName.get_tasks.description, 'Gets tasks.');
 });
 
@@ -592,7 +592,7 @@ test('lists only endpoints that only read data in read-only mode', async () => {
   ]);
 
   assert.deepEqual(tools.list(false).map((tool) => tool.name), ['delete_record', 'get_resource']);
-  assert.deepEqual(tools.list(false).find((tool) => tool.name === 'get_resource').annotations, { readOnlyHint: true });
+  assert.equal(tools.list(false).find((tool) => tool.name === 'get_resource').annotations.readOnlyHint, true);
   assert.deepEqual(tools.list(true).map((tool) => tool.name), ['get_resource']);
   assert.deepEqual(
     await callTool(tools, 'delete_record', { resourceId: 'cars' }, { readOnly: true }),
@@ -616,9 +616,22 @@ test('names tools by the endpoint path without the baseUrl and API prefix', () =
   };
 
   const tools = new AdminForthApiTools(adminforth, new Set(), PAGE_SIZE, 1_000).list(false);
-  assert.deepEqual(tools.map((tool) => [tool.name, tool.annotations]), [
-    ['delete_record', { destructiveHint: true }],
-    ['get_resource', { readOnlyHint: true }],
+  assert.deepEqual(tools.map((tool) => tool.name), ['delete_record', 'get_resource']);
+});
+
+test('sets every annotation of a tool from the agent flags of its endpoint, with the MCP defaults for flags that are not set', () => {
+  const tools = createTools([
+    { path: '/create_record', agent: { requiresHumanApproval: false, callsExternalServices: false }, handler: async () => ({}) },
+    { path: '/get_resource', agent: { onlyReadsData: true }, handler: async () => ({}) },
+    { path: '/update_record', agent: { requiresHumanApproval: true, idempotent: true }, handler: async () => ({}) },
+    pluginTool('up1', 'generate_image'),
+  ], { activatedPlugins: [pluginInstance({ pluginInstanceId: 'up1', className: 'UploadPlugin', resourceId: 'cars' })] });
+
+  assert.deepEqual(tools.list(false).map((tool) => [tool.name, tool.annotations]), [
+    ['create_record', { title: 'Create record', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }],
+    ['get_resource', { title: 'Get resource', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true }],
+    ['plugin_UploadPlugin_generate_image', { title: 'Plugin UploadPlugin generate image', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }],
+    ['update_record', { title: 'Update record', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true }],
   ]);
 });
 
