@@ -7,7 +7,6 @@ import {
   type Tool,
   type Transport,
 } from '@modelcontextprotocol/server';
-import YAML from 'yaml';
 
 const UNCACHED = { ttlMs: 0, cacheScope: 'private' } as const;
 
@@ -62,11 +61,6 @@ export interface McpProtocolContext extends McpServerPresentation {
   ) => Promise<{ output: unknown; isError: boolean }>;
 }
 
-// The JSON round trip drops functions and undefined values that handler responses may carry, which YAML cannot serialize.
-function serializeToolOutput(output: unknown): string {
-  return typeof output === 'string' ? output : YAML.stringify(JSON.parse(JSON.stringify(output ?? null)));
-}
-
 function createServer({ serverInfo, instructions, listTools, callTool }: McpProtocolContext): McpServer {
   const server = new McpServer(serverInfo, {
     capabilities: { tools: { listChanged: false } },
@@ -76,7 +70,19 @@ function createServer({ serverInfo, instructions, listTools, callTool }: McpProt
   server.server.setRequestHandler('tools/list', () => ({ tools: listTools() }));
   server.server.setRequestHandler('tools/call', async ({ params }, ctx) => {
     const { output, isError } = await callTool(params.name, params.arguments, ctx.mcpReq.signal);
-    return { content: [{ type: 'text', text: serializeToolOutput(output) }], isError };
+    if (typeof output === 'string') return { content: [{ type: 'text', text: output }], isError };
+    // Compact JSON takes fewer tokens than YAML or indented JSON; it drops the functions and undefined values that
+    // handler responses may carry.
+    const text = JSON.stringify(output ?? null);
+    const outputSchema = isError ? undefined : listTools().find((tool) => tool.name === params.name)?.outputSchema;
+    // The spec does not say which of the two a client gives the model: some take only the text, others only
+    // structuredContent, so each holds the whole output. projectCallToolResult wraps structuredContent as { result }
+    // for 2025 clients when the output schema root is not an object.
+    return server.server.projectCallToolResult({
+      content: [{ type: 'text', text }],
+      ...(outputSchema && { structuredContent: JSON.parse(text) }),
+      isError,
+    }, outputSchema);
   });
   return server;
 }

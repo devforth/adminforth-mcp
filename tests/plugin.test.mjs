@@ -298,6 +298,26 @@ test('opens an in-memory connection that calls tools as the session user', async
   assert.equal(calls[0].requestUrl, AGENT_SESSION.requestUrl);
 });
 
+test('returns the output of a tool with a response schema as structuredContent', async () => {
+  const resources = [{ resourceId: 'cars', label: 'Cars' }];
+  const { plugin } = createPlugin({
+    registeredSchemas: [{
+      method: 'GET',
+      path: '/adminapi/v1/get_resources_list',
+      agent: { onlyReadsData: true },
+      response_schema: { type: 'object', required: ['resources'], properties: { resources: { type: 'array' } } },
+      handler: async () => ({ resources }),
+    }],
+  });
+  const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
+
+  const [tool] = (await client.call('tools/list')).tools;
+  const result = await client.call('tools/call', { name: 'get_resources_list', arguments: {} });
+  assert.deepEqual(tool.outputSchema.required, ['resources']);
+  assert.deepEqual(result.structuredContent, { resources });
+  assert.equal(result.content[0].text, JSON.stringify({ resources }));
+});
+
 test('serves only in-memory connections in internal-only mode, without the auth secret resource', async () => {
   const { plugin, adminforth, endpoints, rawRoutes } = createPlugin({ internalOnly: true, registeredSchemas: TOOL_SCHEMAS });
 
@@ -320,7 +340,7 @@ test('builds the links of an in-memory connection from its admin panel origin', 
 
   assert.match(client.initialize.instructions, /at https:\/\/agent\.example\/\./);
   const result = await client.call('tools/call', { name: 'approve_listing', arguments: {} });
-  assert.match(result.content[0].text, /confirmationUrl: https:\/\/agent\.example\/mcp-confirm\?id=/);
+  assert.match(JSON.parse(result.content[0].text).confirmationUrl, /^https:\/\/agent\.example\/mcp-confirm\?id=/);
 });
 
 test('does not pass the MCP auth secret to tool handlers', async () => {

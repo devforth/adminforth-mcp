@@ -160,6 +160,31 @@ test('compacts tool input schemas', () => {
   });
 });
 
+test('advertises the response schema of an endpoint as the output schema of its tool', () => {
+  const errorSchema = { title: 'Error', type: 'object', required: ['error'], properties: { error: { type: 'string' } } };
+  const deletedSchema = { type: 'object', required: ['ok'], properties: { ok: { const: true } } };
+  const tools = createTools([
+    { path: '/delete_record', handler: async () => ({}), response_schema: { anyOf: [errorSchema, deletedSchema] } },
+    { path: '/get_tasks', handler: async () => ({}) },
+    pluginTool('upload-1', 'get-file-download-url', {
+      response_schema: { $schema: 'http://json-schema.org/draft-07/schema#', type: 'object', properties: { url: { type: 'string' } } },
+    }),
+  ], {
+    activatedPlugins: [pluginInstance({ pluginInstanceId: 'upload-1', className: 'UploadPlugin', resourceId: 'cars' })],
+  });
+
+  const byName = Object.fromEntries(tools.list(false).map((tool) => [tool.name, tool]));
+  assert.deepEqual(byName.delete_record.outputSchema, {
+    type: 'object',
+    anyOf: [{ type: 'object', required: ['error'], properties: { error: { type: 'string' } } }, deletedSchema],
+  });
+  assert.equal('outputSchema' in byName.get_tasks, false);
+  assert.deepEqual(byName.plugin_UploadPlugin_get_file_download_url.outputSchema, {
+    type: 'object',
+    properties: { url: { type: 'string' } },
+  });
+});
+
 test('get_resource returns only the essential columns by default', async () => {
   const { endpoint, calls } = recordingEndpoint('/get_resource', { resource: carsResource });
   const tools = createTools([endpoint]);

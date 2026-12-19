@@ -1,5 +1,6 @@
-// Endpoint request schemas are written for OpenAPI docs. MCP clients keep tool schemas in the model context,
-// so annotations that do not help to build a call and definitions the tool never references are dropped.
+// Endpoint request and response schemas are written for OpenAPI docs. MCP clients may keep tool schemas in the model
+// context, so annotations that do not help to build a call or read a result, and definitions the tool never references,
+// are dropped.
 const DOCUMENTATION_ONLY_KEYWORDS = new Set(['title', 'examples']);
 // Keywords whose value maps names to subschemas: their keys are names, not keywords.
 const SUBSCHEMA_MAP_KEYWORDS = new Set(['properties', 'patternProperties', '$defs']);
@@ -68,4 +69,22 @@ function pruneUnusedDefs(schema: JsonSchema): JsonSchema {
 
 export function compactInputSchema(schema: JsonSchema): JsonSchema {
   return pruneUnusedDefs(stripDocumentationKeywords(schema) as JsonSchema);
+}
+
+function isObjectSchema(schema: unknown): boolean {
+  return isObject(schema) && schema.type === 'object';
+}
+
+/**
+ * The 2025-11-25 protocol revision takes only an output schema with type: object at the root; the SDK wraps any other
+ * root as { result } for its clients. Core response schemas are anyOf an error and a success object: only objects
+ * match them, so type: object is stated at the root and their results keep their shape on every revision.
+ * $schema is dropped: core converts Zod schemas to draft-07, which some clients refuse in an output schema, and MCP
+ * reads a schema without $schema as 2020-12.
+ */
+export function compactOutputSchema(schema: JsonSchema): JsonSchema {
+  const { $schema, ...compact } = compactInputSchema(schema);
+  const branches = compact.anyOf ?? compact.oneOf;
+  const objectsOnly = compact.type === undefined && Array.isArray(branches) && branches.every(isObjectSchema);
+  return objectsOnly ? { type: 'object', ...compact } : compact;
 }
