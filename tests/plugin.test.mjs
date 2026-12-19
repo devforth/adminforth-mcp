@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import AdminForthMcpPlugin from '../dist/index.js';
 import { connectClient } from './inMemoryClient.mjs';
 import { createPlugin, SECRET_OPTIONS } from './pluginHarness.mjs';
@@ -299,27 +298,7 @@ test('opens an in-memory connection that calls tools as the session user', async
   assert.equal(calls[0].requestUrl, AGENT_SESSION.requestUrl);
 });
 
-test('returns the output of a tool with a response schema as structuredContent', async () => {
-  const resources = [{ resourceId: 'cars', label: 'Cars' }];
-  const { plugin } = createPlugin({
-    registeredSchemas: [{
-      method: 'GET',
-      path: '/adminapi/v1/get_resources_list',
-      agent: { onlyReadsData: true },
-      response_schema: { type: 'object', required: ['resources'], properties: { resources: { type: 'array' } } },
-      handler: async () => ({ resources }),
-    }],
-  });
-  const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
-
-  const [tool] = (await client.call('tools/list')).tools;
-  const result = await client.call('tools/call', { name: 'get_resources_list', arguments: {} });
-  assert.deepEqual(tool.outputSchema.required, ['resources']);
-  assert.deepEqual(result.structuredContent, { resources });
-  assert.equal(result.content[0].text, JSON.stringify({ resources }));
-});
-
-test('gives structuredContent of a status whose error is null, matching its output schema', async () => {
+test('answers a status whose error is null as a success, only as text', async () => {
   const state = { running: false, full: false, phase: null, startedAt: null, finishedAt: null, error: null, tasks: 0 };
   const { plugin } = createPlugin({
     registeredSchemas: [{
@@ -337,9 +316,10 @@ test('gives structuredContent of a status whose error is null, matching its outp
 
   const [tool] = (await client.call('tools/list')).tools;
   const result = await client.call('tools/call', { name: 'sync_status', arguments: {} });
+  assert.equal('outputSchema' in tool, false);
   assert.equal(result.isError, false);
-  assert.deepEqual(result.structuredContent, state);
-  assert.equal(new AjvJsonSchemaValidator().getValidator(tool.outputSchema)(result.structuredContent).valid, true);
+  assert.equal('structuredContent' in result, false);
+  assert.equal(result.content[0].text, JSON.stringify(state));
 });
 
 test('serves only in-memory connections in internal-only mode, without the auth secret resource', async () => {

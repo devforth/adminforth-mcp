@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compactInputSchema, compactOutputSchema } from '../dist/compactInputSchema.js';
+import { compactInputSchema } from '../dist/compactInputSchema.js';
 
 test('drops title and examples at any depth and keeps description', () => {
   assert.deepEqual(compactInputSchema({
@@ -114,34 +114,3 @@ test('does not mutate the endpoint schema', () => {
   assert.deepEqual(schema, original);
 });
 
-const ERROR_SCHEMA = { type: 'object', required: ['error'], properties: { error: { type: 'string' } } };
-
-test('states type: object at the root of an output schema that only objects match', () => {
-  const success = { type: 'object', required: ['ok'], properties: { ok: { const: true } } };
-
-  assert.deepEqual(compactOutputSchema({ anyOf: [{ ...ERROR_SCHEMA, title: 'Error' }, success] }), {
-    type: 'object',
-    anyOf: [ERROR_SCHEMA, success],
-  });
-  assert.deepEqual(compactOutputSchema({ oneOf: [ERROR_SCHEMA, success] }), { type: 'object', oneOf: [ERROR_SCHEMA, success] });
-});
-
-test('keeps output schema roots that other values match', () => {
-  const slugs = { type: 'array', items: { type: 'string' } };
-  const errorOrSlugs = { anyOf: [ERROR_SCHEMA, slugs] };
-
-  assert.deepEqual(compactOutputSchema(slugs), slugs);
-  assert.deepEqual(compactOutputSchema(errorOrSlugs), errorOrSlugs);
-  assert.deepEqual(compactOutputSchema({}), {});
-});
-
-test('drops $schema from output schemas', () => {
-  assert.deepEqual(compactOutputSchema({
-    $schema: 'http://json-schema.org/draft-07/schema#',
-    type: 'object',
-    properties: { resources: { type: 'array' } },
-  }), {
-    type: 'object',
-    properties: { resources: { type: 'array' } },
-  });
-});

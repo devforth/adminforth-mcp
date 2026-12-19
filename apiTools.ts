@@ -1,6 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/server';
 import type { McpAdminPanelConfirmation, McpConnection } from './adminPanelConfirmation.js';
-import { compactInputSchema, compactOutputSchema } from './compactInputSchema.js';
+import { compactInputSchema } from './compactInputSchema.js';
 import { formatDatetime } from './datetime.js';
 import type { McpResourceVisibility } from './resourceVisibility.js';
 import { isErrorOutput } from './toolOutput.js';
@@ -375,7 +375,6 @@ export class AdminForthApiTools {
       inputSchema: compactInputSchema(
         pluginClass ? withPluginInstanceIdArgument(inputSchema, pluginClass) : inputSchema,
       ) as Tool['inputSchema'],
-      ...(schema.response_schema && { outputSchema: compactOutputSchema(schema.response_schema) as Tool['outputSchema'] }),
       annotations: toolAnnotations(name, schema.agent),
     };
   }

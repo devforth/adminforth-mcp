@@ -70,19 +70,12 @@ function createServer({ serverInfo, instructions, listTools, callTool }: McpProt
   server.server.setRequestHandler('tools/list', () => ({ tools: listTools() }));
   server.server.setRequestHandler('tools/call', async ({ params }, ctx) => {
     const { output, isError } = await callTool(params.name, params.arguments, ctx.mcpReq.signal);
-    if (typeof output === 'string') return { content: [{ type: 'text', text: output }], isError };
     // Compact JSON takes fewer tokens than YAML or indented JSON; it drops the functions and undefined values that
-    // handler responses may carry.
-    const text = JSON.stringify(output ?? null);
-    const outputSchema = isError ? undefined : listTools().find((tool) => tool.name === params.name)?.outputSchema;
-    // The spec does not say which of the two a client gives the model: some take only the text, others only
-    // structuredContent, so each holds the whole output. projectCallToolResult wraps structuredContent as { result }
-    // for 2025 clients when the output schema root is not an object.
-    return server.server.projectCallToolResult({
-      content: [{ type: 'text', text }],
-      ...(outputSchema && { structuredContent: JSON.parse(text) }),
-      isError,
-    }, outputSchema);
+    // handler responses may carry. The output is given only as text, with no outputSchema and structuredContent:
+    // ChatGPT gives the model both, so every result took its tokens twice (seen 2026-12-19), and every client reads the
+    // text when there is no structuredContent.
+    const text = typeof output === 'string' ? output : JSON.stringify(output ?? null);
+    return { content: [{ type: 'text', text }], isError };
   });
   return server;
 }

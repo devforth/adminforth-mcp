@@ -102,67 +102,6 @@ test('serializes tool output as compact JSON, dropping values JSON cannot hold',
   assert.equal('structuredContent' in call.body.result, false);
 });
 
-const ROWS_SCHEMA = { type: 'object', required: ['rows'], properties: { rows: { type: 'array' } } };
-const SLUGS_SCHEMA = { type: 'array', items: { type: 'string' } };
-const STRUCTURED_TOOLS = [
-  { name: 'get_rows', inputSchema: { type: 'object' }, outputSchema: ROWS_SCHEMA },
-  { name: 'get_slugs', inputSchema: { type: 'object' }, outputSchema: SLUGS_SCHEMA },
-];
-
-function callStructuredTool(name, output, { isError = false, headers = {}, _meta } = {}) {
-  return send(
-    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {}, ...(_meta && { _meta }) } },
-    { headers, listTools: () => STRUCTURED_TOOLS, callTool: async () => ({ output, isError }) },
-  );
-}
-
-test('gives the output of a tool with an output schema both as text and as structuredContent', async () => {
-  const call = await callStructuredTool('get_rows', { rows: [{ id: 1 }], hook: () => {} });
-
-  assert.deepEqual(call.body.result.structuredContent, { rows: [{ id: 1 }] });
-  assert.equal(call.body.result.content[0].text, '{"rows":[{"id":1}]}');
-});
-
-test('gives no structuredContent with an error result', async () => {
-  const call = await callStructuredTool('get_rows', { error: 'Resource cars not found' }, { isError: true });
-
-  assert.equal(call.body.result.isError, true);
-  assert.equal('structuredContent' in call.body.result, false);
-  assert.equal(call.body.result.content[0].text, '{"error":"Resource cars not found"}');
-});
-
-test('wraps an output whose schema root is not an object as result for 2025 clients', async () => {
-  const list = await send(
-    { jsonrpc: '2.0', id: 1, method: 'tools/list' },
-    { listTools: () => STRUCTURED_TOOLS },
-  );
-  const call = await callStructuredTool('get_slugs', ['main', 'sales']);
-
-  assert.deepEqual(list.body.result.tools[0].outputSchema, ROWS_SCHEMA);
-  assert.deepEqual(list.body.result.tools[1].outputSchema, {
-    type: 'object',
-    properties: { result: SLUGS_SCHEMA },
-    required: ['result'],
-  });
-  assert.deepEqual(call.body.result.structuredContent, { result: ['main', 'sales'] });
-  assert.equal(call.body.result.content[0].text, '["main","sales"]');
-});
-
-test('gives an output whose schema root is not an object as is on 2026-07-28', async () => {
-  const headers = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' };
-  const list = await send(
-    { jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: modernMeta } },
-    { headers, listTools: () => STRUCTURED_TOOLS },
-  );
-  const call = await callStructuredTool('get_slugs', ['main', 'sales'], {
-    headers: { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': 'get_slugs' },
-    _meta: modernMeta,
-  });
-
-  assert.deepEqual(list.body.result.tools[1].outputSchema, SLUGS_SCHEMA);
-  assert.deepEqual(call.body.result.structuredContent, ['main', 'sales']);
-});
-
 test('passes string tool output as is', async () => {
   const call = await callTool('fetch_skill', { skillName: 'fetch-data' }, '# Fetch data\n');
 
