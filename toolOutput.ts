@@ -7,5 +7,7 @@ export function isErrorOutput(status: number, output: unknown): boolean {
   if (!output || typeof output !== 'object') return false;
   const { error, ok } = output as { error?: unknown; ok?: unknown };
   if (error === HOOK_ABORT_ERROR) return false;
-  return 'error' in output || ok === false;
+  // Only an error with a value fails, as AdminForth core and the admin panel read it: a status object may keep
+  // error: null while nothing failed.
+  return Boolean(error) || ok === false;
 }

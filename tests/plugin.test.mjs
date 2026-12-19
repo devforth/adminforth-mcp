@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import AdminForthMcpPlugin from '../dist/index.js';
 import { connectClient } from './inMemoryClient.mjs';
 import { createPlugin, SECRET_OPTIONS } from './pluginHarness.mjs';
@@ -316,6 +317,29 @@ test('returns the output of a tool with a response schema as structuredContent',
   assert.deepEqual(tool.outputSchema.required, ['resources']);
   assert.deepEqual(result.structuredContent, { resources });
   assert.equal(result.content[0].text, JSON.stringify({ resources }));
+});
+
+test('gives structuredContent of a status whose error is null, matching its output schema', async () => {
+  const state = { running: false, full: false, phase: null, startedAt: null, finishedAt: null, error: null, tasks: 0 };
+  const { plugin } = createPlugin({
+    registeredSchemas: [{
+      method: 'POST',
+      path: '/adminapi/v1/sync-status',
+      agent: { onlyReadsData: true },
+      response_schema: {
+        type: 'object',
+        properties: { running: { type: 'boolean' }, phase: { type: ['string', 'null'] }, error: { type: ['string', 'null'] } },
+      },
+      handler: async () => state,
+    }],
+  });
+  const client = await connectClient(await plugin.openConnection(AGENT_SESSION));
+
+  const [tool] = (await client.call('tools/list')).tools;
+  const result = await client.call('tools/call', { name: 'sync_status', arguments: {} });
+  assert.equal(result.isError, false);
+  assert.deepEqual(result.structuredContent, state);
+  assert.equal(new AjvJsonSchemaValidator().getValidator(tool.outputSchema)(result.structuredContent).valid, true);
 });
 
 test('serves only in-memory connections in internal-only mode, without the auth secret resource', async () => {

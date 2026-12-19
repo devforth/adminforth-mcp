@@ -545,6 +545,17 @@ test('reports a record a beforeSave hook saved itself as a success', async () =>
   assert.deepEqual(result, { output, isError: false });
 });
 
+test('judges a response by a non-empty error or ok: false', async () => {
+  for (const [output, isError] of [
+    [{ running: false, phase: null, error: null }, false],
+    [{ ok: true, error: undefined }, false],
+    [{ ok: false }, true],
+  ]) {
+    const tools = createTools([{ path: '/sync_status', handler: async () => output }]);
+    assert.deepEqual(await callTool(tools, 'sync_status', {}), { output, isError }, JSON.stringify(output));
+  }
+});
+
 test('answers a handler that returns nothing with an error', async () => {
   const tools = createTools([{ path: '/returns_nothing', handler: async () => {} }]);
 
