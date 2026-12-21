@@ -7,6 +7,10 @@ import {
   type Tool,
   type Transport,
 } from '@modelcontextprotocol/server';
+import { readFileSync } from 'node:fs';
+
+// The version of the installed @adminforth/mcp package: semantic-release writes it into package.json on publish.
+const PLUGIN_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 const UNCACHED = { ttlMs: 0, cacheScope: 'private' } as const;
 
@@ -39,7 +43,7 @@ export function createMcpServerPresentation(
     serverInfo: {
       name: 'adminforth-mcp',
       title: `${brandName} Admin Panel`,
-      version: '1.0.0',
+      version: PLUGIN_VERSION,
       description: `${adminPanel}.`,
       websiteUrl: adminPanelUrl,
       icons: icon && [icon],
