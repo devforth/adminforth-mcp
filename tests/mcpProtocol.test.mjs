@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createMcpServerPresentation, McpProtocol } from '../dist/mcpProtocol.js';
 import { connectClient } from './inMemoryClient.mjs';
 
@@ -91,6 +92,17 @@ test('supports legacy initialize and tool calls', async () => {
   const call = await callTool('get_resource', { resourceId: 'cars' }, { resourceId: 'cars' });
   assert.match(call.body.result.content[0].text, /cars/);
   assert.equal(call.body.result.isError, false);
+});
+
+test('reports the installed package version in serverInfo', async () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const initialize = await send({
+    jsonrpc: '2.0',
+    id: 'init',
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Codex', version: '1.0.0' } },
+  });
+  assert.equal(initialize.body.result.serverInfo.version, version);
 });
 
 test('serializes tool output as compact JSON, dropping values JSON cannot hold', async () => {
