@@ -47,6 +47,15 @@ test('renders placeholders and lists skills in the server instructions', () => {
   assert.deepEqual(skills.call({ skillName: 'alpha-skill' }, false), { output: 'Alpha body with 200.', isError: false });
 });
 
+test('ignores a folder without SKILL.md in a shared skills folder', () => {
+  const shared = createCustomFolder({ skills: { cars: skillFile('cars', 'Cars.', 'Cars body.') } });
+  mkdirSync(join(shared, 'skills', 'components'));
+
+  const skills = new McpSkills(createCustomFolder({ instructions: 'Rules.', skills: { own: skillFile('own', 'Own.', 'Own body.') } }), {}, [shared]);
+
+  assert.deepEqual(skills.toolDefinition(false).inputSchema.properties.skillName.enum, ['cars', 'own']);
+});
+
 test('hides the write rules and the skills that change data from read-only sessions', () => {
   const skills = new McpSkills(createCustomFolder({
     instructions: 'Rules.',

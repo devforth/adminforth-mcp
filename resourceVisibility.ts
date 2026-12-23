@@ -24,7 +24,8 @@ export class McpResourceVisibility {
     if (resource.options.agent?.hiddenFromAgents) return false;
     const [{ allowedActions: { list } }, { allowedActions: { show } }] = await Promise.all([
       interpretResource(adminUser, resource, {}, ActionCheckSource.ListRequest, this.adminforth),
-      interpretResource(adminUser, resource, {}, ActionCheckSource.ShowRequest, this.adminforth),
+      // a show check written for one record throws here, where there is none
+      interpretResource(adminUser, resource, {}, ActionCheckSource.ShowRequest, this.adminforth).catch(() => ({ allowedActions: { show: false } })),
     ]);
     return list === true || show === true;
   }

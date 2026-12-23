@@ -142,7 +142,7 @@ export class McpAuthSecretStore {
     const dbUser = await this.adminforth.resource(usersResource.resourceId).get(
       Filters.EQ(userPrimaryKeyField, pk),
     );
-    return dbUser ? { pk, username: dbUser[auth.usernameField], dbUser } : null;
+    return dbUser ? { pk: dbUser[userPrimaryKeyField], username: dbUser[auth.usernameField], dbUser } : null;
   }
 
   private async toAuthenticated(authSecret: AuthSecret): Promise<AuthenticatedMcpSecret | null> {

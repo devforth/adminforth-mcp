@@ -41,6 +41,22 @@ test('resolves list and show functions for the user', async () => {
   assert.equal(await visibility.isVisible(ADMIN_USER, 'admins'), false);
 });
 
+test('a show check that needs a record does not break the list of resources', async () => {
+  const show = async ({ meta }) => {
+    if (meta.pk === undefined) throw new Error('Field "value" not specified in filter object');
+    return true;
+  };
+  const visibility = createVisibility([
+    resource('own_records', { list: true, show }),
+    resource('own_records_unlisted', { list: false, show }),
+    resource('cars', { list: true, show: true }),
+  ]);
+
+  const visible = await visibility.visibleResources(ADMIN_USER);
+
+  assert.deepEqual(visible.map(({ resourceId }) => resourceId), ['own_records', 'cars']);
+});
+
 test('hides resources hidden from agents and unknown resources', async () => {
   const visibility = createVisibility([
     resource('mcp_auth_secrets', { list: true, show: true }, { agent: { hiddenFromAgents: true } }),

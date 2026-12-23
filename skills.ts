@@ -50,7 +50,7 @@ function readSkill(skillsDir: string, directoryName: string, render: RenderSkill
 
 function readSkills(skillsDir: string, render: RenderSkillText): McpSkill[] {
   return readdirSync(skillsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && existsSync(join(skillsDir, entry.name, SKILL_FILE_NAME)))
     .map((entry) => readSkill(skillsDir, entry.name, render));
 }
 

@@ -205,10 +205,7 @@ export class McpAdminPanelConfirmation {
     let responseStatus = 200;
     const response: IAdminForthHttpResponse = {
       setHeader: (key, value) => input.response.setHeader(key, value),
-      setStatus: (status, message) => {
-        responseStatus = status;
-        input.response.setStatus(status, message);
-      },
+      setStatus: (status) => { responseStatus = status; },
       blobStream: () => input.response.blobStream(),
     };
     try {
