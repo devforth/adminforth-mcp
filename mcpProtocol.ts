@@ -7,10 +7,13 @@ import {
   type Tool,
   type Transport,
 } from '@modelcontextprotocol/server';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
+// package.json lies next to the sources when an app runs them (dev-demo) and one folder up from dist/ in the package.
+const PACKAGE_JSON_URL = [new URL('package.json', import.meta.url), new URL('../package.json', import.meta.url)]
+  .find(existsSync)!;
 // The version of the installed @adminforth/mcp package: semantic-release writes it into package.json on publish.
-const PLUGIN_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const PLUGIN_VERSION: string = JSON.parse(readFileSync(PACKAGE_JSON_URL, 'utf8')).version;
 
 const UNCACHED = { ttlMs: 0, cacheScope: 'private' } as const;
 
