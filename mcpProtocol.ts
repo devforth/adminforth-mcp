@@ -7,6 +7,7 @@ import {
   type Tool,
   type Transport,
 } from '@modelcontextprotocol/server';
+import type { SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import { existsSync, readFileSync } from 'node:fs';
 
 // package.json lies next to the sources when an app runs them (dev-demo) and one folder up from dist/ in the package.
@@ -60,6 +61,7 @@ export function createMcpServerPresentation(
 }
 
 export interface McpProtocolContext extends McpServerPresentation {
+  skills: SkillsExtension;
   listTools: () => Tool[];
   callTool: (
     name: string,
@@ -68,10 +70,13 @@ export interface McpProtocolContext extends McpServerPresentation {
   ) => Promise<{ output: unknown; isError: boolean }>;
 }
 
-function createServer({ serverInfo, instructions, listTools, callTool }: McpProtocolContext): McpServer {
+function createServer({ serverInfo, instructions, skills, listTools, callTool }: McpProtocolContext): McpServer {
   const server = new McpServer(serverInfo, {
-    capabilities: { tools: { listChanged: false } },
+    // Skills load once on start. The SDK declares listChanged for resources by default, and clients would then wait on
+    // a subscriptions/listen stream, which the endpoint cannot give: it sends only complete responses.
+    capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
     instructions,
+    extensions: [skills],
     cacheHints: { 'tools/list': UNCACHED, 'server/discover': UNCACHED },
   });
   server.server.setRequestHandler('tools/list', () => ({ tools: listTools() }));

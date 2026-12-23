@@ -370,6 +370,11 @@ test('applies the readOnly option to in-memory connections', async () => {
 test('tells the agent how the user turns off read-only of their connection', async () => {
   const { plugin } = createPlugin({ registeredSchemas: TOOL_SCHEMAS });
   const client = await connectClient(await plugin.openConnection({ ...AGENT_SESSION, readOnly: true }));
+  const { resources } = await client.call('resources/list');
+  assert.deepEqual(resources.map((resource) => resource.uri), [
+    'skill://adminforth/analyze-data/SKILL.md',
+    'skill://adminforth/fetch-data/SKILL.md',
+  ]);
 
   assert.deepEqual((await client.call('tools/list')).tools.map((tool) => tool.name), ['get_resource', 'fetch_skill']);
   assert.match(client.initialize.instructions, /turn off "Read only" for this connection at https:\/\/agent\.example\/settings\/mcp and reconnect/);

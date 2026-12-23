@@ -8,6 +8,7 @@ import { FETCH_SKILL_TOOL_NAME, McpSkills } from '../dist/skills.js';
 import { createMcpServerPresentation } from '../dist/mcpProtocol.js';
 
 const PLUGIN_CUSTOM_FOLDER = fileURLToPath(new URL('../custom', import.meta.url));
+const SKILL_LIST_INTRO = `Before a task, load the matching skill with ${FETCH_SKILL_TOOL_NAME}, or natively if your client has this server's skills:`;
 const PLUGIN_VALUES = { 'pageSize.default': 10, 'pageSize.max': 100, toolCallsPerRequest: 10 };
 // Claude Code truncates MCP server instructions after this many characters.
 const CLIENT_INSTRUCTIONS_LIMIT = 2048;
@@ -41,7 +42,7 @@ test('renders placeholders and lists skills in the server instructions', () => {
 
   assert.equal(
     skills.serverInstructions(false),
-    `- Load at most 200 records.\n- Confirm changes of up to 200 records.\n\nBefore a task, load the matching skill with ${FETCH_SKILL_TOOL_NAME}; it has the detailed rules:\n- alpha-skill: Alpha.\n- zeta-skill: Zeta, 20 rows.`,
+    `- Load at most 200 records.\n- Confirm changes of up to 200 records.\n\n${SKILL_LIST_INTRO}\n- alpha-skill: Alpha.\n- zeta-skill: Zeta, 20 rows.`,
   );
   assert.deepEqual(skills.call({ skillName: 'alpha-skill' }, false), { output: 'Alpha body with 200.', isError: false });
 });
@@ -57,7 +58,7 @@ test('hides the write rules and the skills that change data from read-only sessi
 
   assert.equal(
     skills.serverInstructions(true),
-    `Rules.\n\nBefore a task, load the matching skill with ${FETCH_SKILL_TOOL_NAME}; it has the detailed rules:\n- read-skill: Read.`,
+    `Rules.\n\n${SKILL_LIST_INTRO}\n- read-skill: Read.`,
   );
   assert.deepEqual(skills.toolDefinition(true).inputSchema.properties.skillName.enum, ['read-skill']);
   assert.deepEqual(skills.call({ skillName: 'write-skill' }, true), {
@@ -115,6 +116,39 @@ test('adds skills of shared custom folders as written, keeping the first skill o
   assert.equal(skills.call({ skillName: 'report' }, false).output, 'Show {{ row.name }}.');
 });
 
+test('serves the same skills through the Skills extension, with placeholders filled', async () => {
+  const description = 'Zeta: "quoted", {{pageSize.default}} rows. ' + 'Long text that YAML would fold. '.repeat(8).trim();
+  const skills = new McpSkills(createCustomFolder({
+    instructions: 'Rules.',
+    skills: {
+      zeta: skillFile('zeta-skill', `'${description}'`, 'Zeta body with {{pageSize.default}}.'),
+      write: skillFile('write-skill', 'Write.', 'Write body.', 'changesData: true\n'),
+      number: skillFile('"404"', 'Number.', 'Number body.'),
+    },
+  }), { 'pageSize.default': 20 }, [createCustomFolder({ skills: { chats: skillFile('job-chats', 'Chats.', 'Show {{ row.name }}.') } })]);
+
+  const extension = await skills.skillsExtension(false);
+  assert.deepEqual(extension.entries.map(({ uri, frontmatter }) => [uri, frontmatter]), [
+    ['skill://adminforth/404/SKILL.md', { name: '404', description: 'Number.' }],
+    ['skill://adminforth/job-chats/SKILL.md', { name: 'job-chats', description: 'Chats.' }],
+    ['skill://adminforth/write-skill/SKILL.md', { name: 'write-skill', description: 'Write.' }],
+    ['skill://adminforth/zeta-skill/SKILL.md', { name: 'zeta-skill', description: description.replace('{{pageSize.default}}', '20') }],
+  ]);
+  const readOnlyExtension = await skills.skillsExtension(true);
+  assert.deepEqual(readOnlyExtension.entries.map((entry) => entry.frontmatter.name), ['404', 'job-chats', 'zeta-skill']);
+});
+
+test('serves a skill whose name the Agent Skills format does not allow only through fetch_skill', async () => {
+  const skills = new McpSkills(createCustomFolder({
+    instructions: 'Rules.',
+    skills: { email: skillFile('email_counts', 'Email.', 'Email body.'), only: skillFile('only-skill', 'Only.', 'Body.') },
+  }), {});
+
+  const { entries } = await skills.skillsExtension(false);
+  assert.deepEqual(entries.map((entry) => entry.frontmatter.name), ['only-skill']);
+  assert.equal(skills.call({ skillName: 'email_counts' }, false).output, 'Email body.');
+});
+
 test('reads skill files with Windows line endings', () => {
   const skills = new McpSkills(createCustomFolder({ instructions: 'Rules.', skills: { own: skillFile('own', 'Own.', 'Own body.') } }), {}, [
     createCustomFolder({ skills: { crlf: '---\r\nname: crlf\r\ndescription: CRLF.\r\n---\r\nBody.\r\n' } }),
@@ -129,11 +163,18 @@ test('fails on an unknown placeholder', () => {
   assert.throws(() => new McpSkills(folder, {}), /unknown placeholder \{\{unknown\.value\}\} in .*instructions\.md/);
 });
 
-test('loads the bundled instructions and skills with the plugin values', () => {
+test('loads the bundled instructions and skills with the plugin values', async () => {
   const skills = new McpSkills(PLUGIN_CUSTOM_FOLDER, PLUGIN_VALUES);
 
   assert.deepEqual(skills.toolDefinition(false).inputSchema.properties.skillName.enum, ['analyze-data', 'fetch-data', 'mutate-data']);
   assert.deepEqual(skills.toolDefinition(true).inputSchema.properties.skillName.enum, ['analyze-data', 'fetch-data']);
+  for (const readOnly of [false, true]) {
+    const { entries } = await skills.skillsExtension(readOnly);
+    assert.deepEqual(
+      entries.map((entry) => entry.frontmatter.name),
+      skills.toolDefinition(readOnly).inputSchema.properties.skillName.enum,
+    );
+  }
   assert.doesNotMatch(skills.serverInstructions(false), /\{\{/);
   for (const skillName of ['analyze-data', 'fetch-data', 'mutate-data']) {
     assert.doesNotMatch(skills.call({ skillName }, false).output, /\{\{/);

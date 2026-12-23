@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { memorySkillFiles, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import { createMcpServerPresentation, McpProtocol } from '../dist/mcpProtocol.js';
 import { connectClient } from './inMemoryClient.mjs';
 
@@ -8,6 +9,10 @@ const SSE_DATA_RE = /^data: (.+)$/m;
 
 const protocol = new McpProtocol();
 const serverPresentation = createMcpServerPresentation('Acme Cars', 'https://admin.acme.example/backoffice');
+
+const SKILL_URI = 'skill://adminforth/fetch-data/SKILL.md';
+const SKILL_FILE = '---\nname: fetch-data\ndescription: Find records.\n---\n\nFetch rules.\n';
+const skills = await SkillsExtension.load(memorySkillFiles({ 'fetch-data/SKILL.md': SKILL_FILE }), { prefix: 'adminforth' });
 
 const modernMeta = {
   'io.modelcontextprotocol/protocolVersion': '2026-07-28',
@@ -24,7 +29,7 @@ async function send(body, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
   });
-  const response = await protocol.handle(request, body, { ...serverPresentation, listTools, callTool });
+  const response = await protocol.handle(request, body, { ...serverPresentation, skills, listTools, callTool });
   const text = await response.text();
   const json = response.headers.get('content-type').startsWith('text/event-stream')
     ? text.match(SSE_DATA_RE)[1]
@@ -105,6 +110,32 @@ test('reports the installed package version in serverInfo', async () => {
   assert.equal(initialize.body.result.serverInfo.version, version);
 });
 
+test('serves skills through the Skills extension to modern and legacy clients', async () => {
+  const modern = (method, params = {}) => send(
+    { jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: modernMeta } },
+    { headers: { 'mcp-protocol-version': '2026-07-28', 'mcp-method': method, ...(params.uri && { 'mcp-name': params.uri }) } },
+  );
+
+  const discover = await modern('server/discover');
+  assert.ok(discover.body.result.capabilities.extensions['io.modelcontextprotocol/skills']);
+  assert.equal(discover.body.result.capabilities.resources.listChanged, false);
+  const list = await modern('skills/list');
+  assert.deepEqual(list.body.result.skills.map((skill) => skill.uri), [SKILL_URI]);
+  assert.equal(list.body.result.ttlMs, 0);
+  assert.equal(list.body.result.cacheScope, 'private');
+  const get = await modern('skills/get', { uri: SKILL_URI });
+  assert.deepEqual(get.body.result.skill.frontmatter, { name: 'fetch-data', description: 'Find records.' });
+  const read = await modern('resources/read', { uri: SKILL_URI });
+  assert.equal(read.body.result.contents[0].text, SKILL_FILE);
+
+  // answered at once instead of an endless stream
+  const listen = await modern('subscriptions/listen', { notifications: { resourcesListChanged: true } });
+  assert.equal(listen.status, 200);
+
+  const legacyRead = await send({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: SKILL_URI } });
+  assert.equal(legacyRead.body.result.contents[0].text, SKILL_FILE);
+});
+
 test('serializes tool output as compact JSON, dropping values JSON cannot hold', async () => {
   const call = await callTool('get_resource', { resourceId: 'cars' }, {
     resource: { resourceId: 'cars', hook: async () => {}, missing: undefined, columns: [{ name: 'id' }] },
@@ -142,6 +173,7 @@ test('serves an in-memory connection and aborts the tool call the client cancels
   const signals = [];
   const client = await connectClient(await protocol.open({
     ...serverPresentation,
+    skills,
     listTools: () => [{ name: 'slow', inputSchema: { type: 'object' } }],
     callTool: (name, arguments_, signal) => new Promise((resolve) => {
       signals.push(signal);
