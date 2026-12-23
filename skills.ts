@@ -145,6 +145,7 @@ export class McpSkills {
           skillName: { type: 'string', enum: names },
         },
       },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     };
   }
 

@@ -73,6 +73,7 @@ function fetchJson(url: string): Promise<unknown> {
         reject(new Error(`responded with HTTP ${response.statusCode}`));
         return;
       }
+      response.on('error', reject);
       const chunks: Buffer[] = [];
       let size = 0;
       response.on('data', (chunk: Buffer) => {
