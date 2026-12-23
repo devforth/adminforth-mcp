@@ -347,6 +347,7 @@ export default class AdminForthMcpPlugin extends AdminForthPlugin {
         readOnlyState,
         this.serverIcon,
       ),
+      skills: await this.skills.skillsExtension(readOnly),
       listTools: () => [
         ...this.apiTools.list(readOnly),
         this.skills.toolDefinition(readOnly),
