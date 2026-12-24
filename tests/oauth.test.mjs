@@ -143,8 +143,6 @@ test('describes and denies an authorization request', async () => {
     clientName: 'Claude Code',
     clientHost: 'client.example',
     username: 'owner@example.com',
-    redirectHost: '127.0.0.1:51234',
-    loopbackRedirect: true,
     serverReadOnly: false,
   });
 
@@ -247,8 +245,6 @@ test('sends the browser to the consent page with the signed authorization reques
     clientName: 'Claude Code',
     clientHost: 'client.example',
     username: 'owner@example.com',
-    redirectHost: '127.0.0.1:5555',
-    loopbackRedirect: true,
     serverReadOnly: false,
   });
 });

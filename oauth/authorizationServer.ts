@@ -6,7 +6,7 @@ import type { McpOAuthClient } from '../types.js';
 import { CONSENT_PAGE_PATH, OAUTH_PATHS, type McpUrls } from '../urls.js';
 import { fetchClientMetadata, isClientIdUrl } from './clientMetadata.js';
 import { OAuthError } from './errors.js';
-import { isAllowedRedirectUri, isLoopbackUrl, redirectUriMatches } from './redirectUris.js';
+import { isAllowedRedirectUri, redirectUriMatches } from './redirectUris.js';
 
 const REQUEST_JWT_TYPE = 'mcp-oauth-request';
 const CODE_JWT_TYPE = 'mcp-oauth-code';
@@ -160,13 +160,11 @@ export class McpOAuth {
 
   /** What the consent page shows about a pending authorization request. */
   async describeAuthorization(signedRequest: string, adminUser: AdminUser) {
-    const { request, client, redirectUrl } = await this.verifyAuthorizationRequest(signedRequest);
+    const { request, client } = await this.verifyAuthorizationRequest(signedRequest);
     return {
       clientName: client.clientName,
       clientHost: new URL(request.clientId).host,
       username: adminUser.username,
-      redirectHost: redirectUrl.host,
-      loopbackRedirect: isLoopbackUrl(redirectUrl),
       serverReadOnly: await this.serverReadOnly(adminUser),
     };
   }
