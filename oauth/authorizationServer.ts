@@ -290,7 +290,7 @@ export class McpOAuth {
     const { grantId } = presented;
     const refreshToken = this.issueRefreshToken(grantId);
     const userId = await this.store.rotateRefreshToken(grantId, params.refresh_token, params.client_id, refreshToken);
-    if (!userId) {
+    if (userId === null) {
       throw new OAuthError('invalid_grant', 'Refresh token was already used or its connection was revoked');
     }
     return this.tokenResponse(userId, grantId, refreshToken);

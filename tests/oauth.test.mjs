@@ -484,6 +484,16 @@ test('refreshes connections of different users at once, each for its own user an
   }
 });
 
+test('refreshes the connection of a user whose id is 0', async () => {
+  const context = setup();
+  const { oauth, store } = context;
+  const tokens = await connectUser(context, 0);
+
+  const refreshed = await refreshWith(oauth, tokens.refresh_token);
+
+  assert.equal(await isGrantAlive(oauth, store, refreshed.access_token), true);
+});
+
 test('revokes only the connection whose refresh token is sent twice at once, while other users refresh', async () => {
   const context = setup();
   const { records, oauth, store } = context;
