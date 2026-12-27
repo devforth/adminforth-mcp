@@ -86,6 +86,23 @@ test('reports a waiting status until the user answers', async (t) => {
   assert.equal((await waiting).output.status, 'waiting');
 });
 
+test('keeps an action that is still running when its link expires', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let finish;
+  const output = new Promise((resolve) => { finish = resolve; });
+  const { confirmation, id, offer, input } = setup([output], { executionTimeoutMs: 60 * 60_000 });
+  const unconfirmedId = offer();
+  t.mock.timers.tick(9 * 60_000);
+  const execution = confirmation.run([id], VERIFICATION, input);
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(2 * 60_000);
+  assert.match(confirmation.describe(unconfirmedId, USER).error, /invalid or expired/);
+  assert.match(confirmation.describe(id, USER).error, /already running/);
+  finish({ ok: true });
+  await execution;
+  assert.deepEqual((await confirmation.wait(id, 'connection-1')).output, { ok: true });
+});
+
 test('runs the saved action with browser verification and delivers its result', async () => {
   const { confirmation, calls, contexts, verifyCalls, offered, id, input } = setup();
   assert.equal(offered.output.confirmationUrl, `https://admin.example/admin/mcp-confirm?id=${id}`);

@@ -106,7 +106,10 @@ export class McpAdminPanelConfirmation {
       result: new Promise((settle) => { resolve = settle; }),
     };
     this.pending.set(id, pending);
-    const expiry = setTimeout(() => this.pending.delete(id), CONFIRMATION_TTL_MS).unref();
+    const expiry = setTimeout(() => {
+      // settle starts the timer again
+      if (!pending.running) this.pending.delete(id);
+    }, CONFIRMATION_TTL_MS).unref();
     return {
       output: {
         error: `This action needs a two-factor verification, which only the admin panel can ask for. Show the user the confirmationUrl, then call ${WAIT_FOR_CONFIRMATION_TOOL_NAME} with the confirmationId: it returns the result once the user confirms or declines the action there. A link confirms up to ${MAX_ACTIONS_PER_CONFIRMATION} pending actions of this connection at once, so after several such actions show the user only one link.`,
