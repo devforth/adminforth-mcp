@@ -9,8 +9,11 @@ import {
 } from '@modelcontextprotocol/server';
 import { readFileSync } from 'node:fs';
 
+// package.json is one level above dist, but next to this file when the plugin runs from sources (dev-demo)
+const PACKAGE_JSON_PATH = import.meta.url.endsWith('/dist/mcpProtocol.js') ? '../package.json' : './package.json';
+
 // The version of the installed @adminforth/mcp package: semantic-release writes it into package.json on publish.
-const PLUGIN_VERSION: string = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const PLUGIN_VERSION: string = JSON.parse(readFileSync(new URL(PACKAGE_JSON_PATH, import.meta.url), 'utf8')).version;
 
 const UNCACHED = { ttlMs: 0, cacheScope: 'private' } as const;
 

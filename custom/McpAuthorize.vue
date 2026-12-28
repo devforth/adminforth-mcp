@@ -1,38 +1,38 @@
 <template>
-  <div class="af-mcp-authorize flex min-h-screen items-center justify-center bg-lightHtml p-4 dark:bg-darkHtml">
+  <div class="af-mcp-authorize flex min-h-screen items-center justify-center bg-page p-4">
     <Spinner v-if="!framed && !authorization && !error" class="h-8 w-8" />
     <div v-else-if="authorization && !framed" class="flex w-full max-w-xl flex-col gap-5">
       <div class="af-mcp-authorize-steps flex flex-col gap-2">
-        <span class="text-xs font-medium text-lightInputIconColor dark:text-darkInputIconColor">
+        <span class="text-xs font-medium text-text-muted">
           {{ step === 1 ? $t('Step 1 of 2 · Connect') : $t('Step 2 of 2 · Access') }}
         </span>
         <div class="grid grid-cols-2 gap-1.5">
-          <div class="h-1 rounded-full bg-lightButtonsBackground dark:bg-darkButtonsBackground"></div>
+          <div class="h-1 rounded-full bg-button"></div>
           <div
             class="h-1 rounded-full"
-            :class="step === 2 ? 'bg-lightButtonsBackground dark:bg-darkButtonsBackground' : 'bg-lightCardBorder dark:bg-darkCardBorder'"
+            :class="step === 2 ? 'bg-button' : 'bg-border'"
           ></div>
         </div>
       </div>
       <Card class="af-mcp-authorize-card flex flex-col gap-5">
         <template v-if="step === 1">
           <div class="flex items-center gap-3.5">
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-default border border-lightCardBorder bg-lightSecondary text-lightCardTitle dark:border-darkCardBorder dark:bg-darkSecondary dark:text-darkCardTitle">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-default border border-border bg-surface text-text">
               <IconPlug class="h-5 w-5" aria-hidden="true" />
             </div>
             <div class="min-w-0">
-              <h2 class="text-lg font-semibold tracking-tight text-lightCardTitle dark:text-darkCardTitle">
+              <h2 class="text-lg font-semibold tracking-tight text-text">
                 {{ $t('Connect {client}?', { client: authorization.clientName }) }}
               </h2>
-              <p class="mt-0.5 truncate font-mono text-xs text-lightInputIconColor dark:text-darkInputIconColor">{{ authorization.clientHost }}</p>
+              <p class="mt-0.5 truncate font-mono text-xs text-text-muted">{{ authorization.clientHost }}</p>
             </div>
           </div>
           <p :class="TEXT_CLASSES">
             {{ $t('{client} asks to connect to the MCP server of {brand} and act on your behalf. On the next step you choose what it may do.', { client: authorization.clientName, brand: brandName }) }}
           </p>
-          <dl class="af-mcp-authorize-facts flex justify-between gap-4 rounded-default border border-lightCardBorder px-3.5 py-2.5 text-[13px] dark:border-darkCardBorder">
+          <dl class="af-mcp-authorize-facts flex justify-between gap-4 rounded-default border border-border px-3.5 py-2.5 text-[13px]">
             <dt :class="MUTED_CLASSES">{{ $t('Signed in as') }}</dt>
-            <dd class="truncate text-lightCardTitle dark:text-darkCardTitle">{{ authorization.username }}</dd>
+            <dd class="truncate text-text">{{ authorization.username }}</dd>
           </dl>
           <div v-if="authorization.loopbackRedirect" :class="WARNING_CLASSES">
             <IconTriangleAlert class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -57,17 +57,17 @@
           <div
             class="af-mcp-authorize-access flex flex-col gap-1.5 rounded-default border p-4"
             :class="[
-              readOnly ? 'border-lightButtonsBorder dark:border-darkButtonsBorder' : 'border-lightCardBorder dark:border-darkCardBorder',
-              authorization.serverReadOnly && 'bg-lightSecondary dark:bg-darkSecondary',
+              readOnly ? 'border-button' : 'border-border',
+              authorization.serverReadOnly && 'bg-surface',
             ]"
           >
             <Checkbox :modelValue="readOnly" :disabled="authorization.serverReadOnly" @update:modelValue="readOnlyChosen = $event">
               <span class="inline-flex items-center gap-1.5">
                 {{ $t('Read only') }}
-                <IconLock v-if="authorization.serverReadOnly" class="h-3.5 w-3.5 text-lightInputIconColor dark:text-darkInputIconColor" aria-hidden="true" />
+                <IconLock v-if="authorization.serverReadOnly" class="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
               </span>
             </Checkbox>
-            <p class="ms-6 text-[13px] text-lightCardDescription dark:text-darkCardDescription">
+            <p class="ms-6 text-[13px] text-text-muted">
               {{ $t('The agent sees all data you can see, but cannot create, change or delete records or run actions.') }}
             </p>
             <p v-if="authorization.serverReadOnly" class="ms-6 text-[13px]" :class="MUTED_CLASSES">
@@ -114,10 +114,10 @@ import { callAdminForthApi } from '@/utils';
 
 // Long enough to swallow the second click of a double click, too short for a reader to notice.
 const ALLOW_DELAY_MS = 500;
-const DIALOG_TEXT_CLASSES = 'text-sm text-lightDialogBodyText dark:text-darkDialogBodyText';
-const TEXT_CLASSES = 'text-sm text-lightCardDescription dark:text-darkCardDescription';
-const MUTED_CLASSES = 'text-lightInputIconColor dark:text-darkInputIconColor';
-const WARNING_CLASSES = 'flex items-start gap-2 rounded-default border border-lightWarningBorder bg-lightWarningSoft p-3 text-sm text-lightWarning dark:border-darkWarningBorder dark:bg-darkWarningSoft dark:text-darkWarning';
+const DIALOG_TEXT_CLASSES = 'text-sm text-text-body';
+const TEXT_CLASSES = 'text-sm text-text-muted';
+const MUTED_CLASSES = 'text-text-muted';
+const WARNING_CLASSES = 'flex items-start gap-2 rounded-default border border-warning-border bg-warning-soft p-3 text-sm text-warning';
 
 type Authorization = {
   clientName: string;

@@ -20,8 +20,8 @@
       :pageSize="10"
     >
       <template #cell:name="{ item }">
-        <p class="font-medium text-lightFormFieldTextColor dark:text-darkFormFieldTextColor">{{ item.name }}</p>
-        <p class="mt-0.5 text-xs text-lightInputIconColor dark:text-darkInputIconColor">
+        <p class="font-medium text-text">{{ item.name }}</p>
+        <p class="mt-0.5 text-xs text-text-muted">
           {{ item.oauthClientId ? `${$t('OAuth')} · ${oauthClientHost(item.oauthClientId)}` : $t('Auth secret') }} · {{ formatDateTime(item.createdAt) }}
         </p>
       </template>
@@ -39,12 +39,12 @@
           <img v-if="describeAgent(item.lastUsedByAgent).icon" :src="describeAgent(item.lastUsedByAgent).icon" class="h-5 w-5" alt="" />
           <span>{{ describeAgent(item.lastUsedByAgent).label }}</span>
         </div>
-        <span v-else class="text-lightInputPlaceholderText dark:text-darkInputPlaceholderText">{{ $t('Not used yet') }}</span>
+        <span v-else class="text-text-faint">{{ $t('Not used yet') }}</span>
       </template>
 
       <template #cell:lastUsedAt="{ item }">
         <template v-if="item.lastUsedAt">{{ formatDateTime(item.lastUsedAt) }}</template>
-        <span v-else class="text-lightInputPlaceholderText dark:text-darkInputPlaceholderText">{{ $t('Never') }}</span>
+        <span v-else class="text-text-faint">{{ $t('Never') }}</span>
       </template>
 
       <template #cell:actions="{ item }">
@@ -76,8 +76,8 @@
       </ButtonGroup>
 
       <template v-if="showsCreatedSecret">
-        <p class="mt-4 text-sm font-medium text-lightWarning dark:text-darkWarning">{{ $t('Copy it now. You will not be able to view it again.') }}</p>
-        <div class="mt-3 flex items-start gap-2 rounded-default border border-lightWarningBorder bg-lightWarningSoft p-3 text-sm text-lightWarning dark:border-darkWarningBorder dark:bg-darkWarningSoft dark:text-darkWarning">
+        <p class="mt-4 text-sm font-medium text-warning">{{ $t('Copy it now. You will not be able to view it again.') }}</p>
+        <div class="mt-3 flex items-start gap-2 rounded-default border border-warning-border bg-warning-soft p-3 text-sm text-warning">
           <IconTriangleAlert class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p v-if="createdSecretReadOnly">
             {{ $t('This secret lets an agent read all data you can see in the admin panel. Keep it like a password, give it to one agent only, and revoke it if that agent or its device is compromised.') }}
@@ -89,7 +89,7 @@
       </template>
 
       <div v-for="step in activeSteps" :key="step.snippet" class="af-mcp-setup-step mt-4">
-        <p class="text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ step.hint }}</p>
+        <p class="text-sm text-text-muted">{{ step.hint }}</p>
         <div class="mt-2 flex items-start gap-2">
           <code :class="SNIPPET_CLASSES" class="min-w-0 flex-1 overflow-x-auto whitespace-pre">{{ step.snippet }}</code>
           <Button variant="secondary" @click="copy(step.snippet, $t('Copied'))">
@@ -101,8 +101,8 @@
 
       <!-- enter is handled on the wrapper so it fires once: Input spreads attrs on both its root and the input -->
       <div v-if="activeClient === 'Other' && !createdSecret" class="mt-4" @keydown.enter="createAuthSecret">
-        <p class="text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ $t('Use one auth secret for one agent.') }}</p>
-        <label class="mt-5 block text-sm font-medium text-lightTextLabel dark:text-darkTextLabel">{{ $t('Secret name') }}</label>
+        <p class="text-sm text-text-muted">{{ $t('Use one auth secret for one agent.') }}</p>
+        <label class="mt-5 block text-sm font-medium text-text">{{ $t('Secret name') }}</label>
         <div class="mt-2">
           <Input v-model="secretName" type="text" fullWidth placeholder="Claude Code" />
         </div>
@@ -112,7 +112,7 @@
       </div>
 
       <template v-if="showsCreatedSecret">
-        <p class="mt-4 text-sm text-lightInputIconColor dark:text-darkInputIconColor">{{ $t('Prompt for your agent') }}</p>
+        <p class="mt-4 text-sm text-text-muted">{{ $t('Prompt for your agent') }}</p>
         <pre :class="SNIPPET_CLASSES" class="mt-2 whitespace-pre-wrap">{{ setupPrompt }}</pre>
       </template>
     </Dialog>
@@ -146,7 +146,7 @@ type Client = typeof CLIENTS[number];
 const CLIENTS = ['Claude Code', 'Codex', 'Other'] as const;
 const NON_SERVER_NAME_CHARACTER_RE = /[^a-z0-9]+/g;
 const EDGE_HYPHEN_RE = /^-+|-+$/g;
-const SNIPPET_CLASSES = 'rounded-default bg-lightSecondaryDarken px-3 py-1.5 font-mono text-[13px] leading-[22px] text-lightFormFieldTextColor dark:bg-darkSecondaryLighten dark:text-darkFormFieldTextColor';
+const SNIPPET_CLASSES = 'rounded-default bg-surface-hover px-3 py-1.5 font-mono text-[13px] leading-[22px] text-text';
 
 const { t } = useI18n();
 const coreStore = useCoreStore();

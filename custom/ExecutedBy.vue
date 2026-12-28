@@ -1,7 +1,7 @@
 <template>
   <span v-if="value" class="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[12.5px]">
     <img v-if="logo" :src="logo" class="w-4 h-4 shrink-0" alt="" />
-    <IconBot v-else class="w-4 h-4 shrink-0 text-lightInputIconColor dark:text-darkInputIconColor" aria-hidden="true" />
+    <IconBot v-else class="w-4 h-4 shrink-0 text-text-muted" aria-hidden="true" />
     {{ label }}
   </span>
 </template>

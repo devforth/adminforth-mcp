@@ -1,5 +1,5 @@
 <template>
-  <div class="af-mcp-confirm flex min-h-screen items-center justify-center bg-lightHtml p-4 dark:bg-darkHtml">
+  <div class="af-mcp-confirm flex min-h-screen items-center justify-center bg-page p-4">
     <DialogPanel
       v-if="resultMessage || error"
       class="af-mcp-confirm-card max-w-lg"
@@ -9,12 +9,12 @@
       <template v-if="pending">
         <p
           class="af-mcp-confirm-result flex items-start gap-2 text-sm font-medium"
-          :class="failed ? 'text-lightDanger dark:text-darkDanger' : 'text-lightSuccess dark:text-darkSuccess'"
+          :class="failed ? 'text-danger' : 'text-success'"
         >
           <component :is="failed ? IconCircleAlert : IconCircleCheck" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {{ resultMessage }}
         </p>
-        <ul v-if="failedErrors.length" class="-mt-2 list-disc space-y-1 pl-10 text-sm text-lightDanger dark:text-darkDanger">
+        <ul v-if="failedErrors.length" class="-mt-2 list-disc space-y-1 pl-10 text-sm text-danger">
           <li v-for="(failedError, i) in failedErrors" :key="i">{{ failedError }}</li>
         </ul>
       </template>
@@ -43,7 +43,7 @@ type PendingConfirmation = {
 };
 type ActionResult = { id: string; output: { error?: string }; isError: boolean };
 
-const TEXT_CLASSES = 'text-sm text-lightDialogBodyText dark:text-darkDialogBodyText';
+const TEXT_CLASSES = 'text-sm text-text-body';
 const { t } = useI18n();
 const route = useRoute();
 const pending = ref<PendingConfirmation | null>(null);
